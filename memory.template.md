@@ -1,6 +1,6 @@
 ---
 schema_version: 2
-skill_version: "1.1.5"
+skill_version: "1.1.6"
 memory_policy: unset
 memory_consent: pending
 created_at: ""

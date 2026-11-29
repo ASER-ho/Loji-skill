@@ -3,9 +3,21 @@
 This file is the repository-local contract for the current release. It is
 written to be readable without access to any maintainer-only workspace.
 
-Unreleased v1.1.6 maintenance is tracked in [CHANGELOG.md](CHANGELOG.md).
+## Current release: v1.1.6
 
-## Current release: v1.1.5
+**Theme:** Reliability & Persona Refinement.
+
+**Authorization:** L116-MAINT-01 / L116-MAINT-RELEASE-01.
+**Accepted functional candidate:** `795b4d80f6e763ae42e78f1a94d505cbf0729f81`.
+
+The scope covers AUD-01, AUD-02, AUD-03, AUD-05, AUD-06, AUD-07 and AUD-10.
+See [CHANGELOG.md](CHANGELOG.md) for the changes and approved exception.
+AUD-07 findings apply to the scenarios tested. For AUD-10, two independent
+processes verified persistence and recovery. Model cross-session validation
+remains `ENV_BLOCKED` under the approved release exception.
+Memory/Judgment schemas remain 2/1 and `loji-dsh` remains at 1.0.1.
+
+## Previous release: v1.1.5
 
 > The `loji-dsh` 1.0.1 packaging and CI changes are recorded in [CHANGELOG.md](CHANGELOG.md).
 

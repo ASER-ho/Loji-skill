@@ -1,10 +1,13 @@
 # Changelog
 
-## Unreleased — v1.1.6 Reliability & Persona Refinement
+## v1.1.6（技能） / loji-dsh 1.0.1（适配包）— Reliability & Persona Refinement
 
-- 历史经历查询按查询日过滤尚未创建的判断；只读残留审计补齐判断主题、用户立场和改判条件。
-- Episode 新增基于稳定 ID 与原始文件版本的安全重试。共同事实指南沿用普通 Memory 与既有 Judgment 引用规则。
-- 统一「征酱」昵称及形态、价值路线的来源说明，优化团队效率场景的首轮示例。
+- AUD-01、03：历史经历查询按查询日过滤尚未创建的 Judgment 及其依据。只读残留审计补齐判断主题、主题键、用户立场和改判条件，沿用已有授权和预算。
+- AUD-02：Episode 新增基于稳定 ID 与原始文件代际 token 的安全重试，保留一次性新增入口。
+- AUD-05、06：统一「征酱」昵称来源，原作具体措辞保留未知。明确角色形态设计来源和运行时价值路线的关系。
+- AUD-07：团队效率场景先给可执行的初步排查，再提出能区分原因的问题。显式读取示例的对照中表达更紧凑，默认加载的对照没有显示一致的信息增益提升。
+- AUD-10：补充普通共同事实与关联既有 Judgment 的 Episode 记录指南。独立双进程持久化与恢复通过，模型跨会话仍为 `ENV_BLOCKED`，按 L116-MAINT-RELEASE-01 保留已批准例外。
+- Memory/Judgment Schema 保持 2/1，`loji-dsh` 保持 1.0.1。
 
 ## v1.1.5（技能） / loji-dsh 1.0.1（适配包）— Memory Integrity & Experience Reliability
 
