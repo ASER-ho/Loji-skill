@@ -11,12 +11,21 @@ L120-01～04。Memory schema 2 保留原有七节，只新增两个机器可读�
 
 ## L120-01：显式迁移
 
-在项目根目录执行，路径与授权均需由宿主明确提供：
+在项目根目录执行。将 `"PATH"` 替换为宿主已配置的绝对记忆目录，其中包含 `memory.md`。将 `"NEW_PATH"` 替换为该目录内尚不存在的绝对输出路径，其父目录须已存在。
 
-    python scripts/memory_state.py migrate --memory-dir PATH --accept-saved --state-read --body-read --dry-run
-    python scripts/memory_state.py migrate --memory-dir PATH --accept-saved --state-read --body-read --body-write --user-requested
+先预览。预览只需要读取能力，不创建目录、锁、临时文件或备份。
 
-也可用 --target NEW_PATH 替换 --in-place。分离目标不能存在，父目录须已存在；不会修改源内容。私人文件和备份应保留在本地，分离目标放在仓库外或使用明确忽略的文件名。--authorize-migration 是宿主对用户已经明确同意本次路径与操作的断言，不能因 auto 或通过读到“同意”字样而代填。dry-run 只要求读权限，且不创建目录、锁、临时文件或备份。有效 schema 2 是零写入的 no-op；无效或其他版本非零退出。新初始化直接使用 schema 2 模板。
+    python scripts/memory_state.py migrate --memory-dir "PATH" --accept-saved --state-read --body-read --dry-run
+
+另存时指定 `--migration-target`，源文件保持原样。
+
+    python scripts/memory_state.py migrate --memory-dir "PATH" --accept-saved --state-read --body-read --body-write --user-requested --migration-target "NEW_PATH"
+
+原地迁移时省略 `--migration-target`，成功后保留原文件的已验证备份。
+
+    python scripts/memory_state.py migrate --memory-dir "PATH" --accept-saved --state-read --body-read --body-write --user-requested
+
+两种正式迁移都需要宿主写入能力及用户明确同意本次路径与操作，宿主用 `--user-requested` 传达这项授权。私人文件、另存产物和备份应保留在本地。有效 schema 2 无需迁移；无效文件或不支持的 schema 版本非零退出。新初始化直接使用 schema 2 模板。
 
 解析范围是 UTF-8（可含 BOM）、LF/CRLF、单份平铺标量 frontmatter、原模板顺序的必需节。保留旧正文、未知平铺标量和额外的独立节，不解释通用 YAML 集合、别名、标签或复杂键。迁移只改两个版本值（缺少 skill_version 时补上）和插入两个空节；时间、同意状态与旧正文保持原样。
 

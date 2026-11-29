@@ -196,9 +196,18 @@ dsh plugin add github:ASER-ho/Loji-skill
 # 等价写法：dsh plugin add https://github.com/ASER-ho/Loji-skill
 ```
 
-适配包 `loji-dsh` 当前版本为 `1.0.1`；技能注册名始终为 `loji-skill`（当前技能版本 `1.1.4`）。插件直接读取根目录 `SKILL.md` 和相关资源，无需另存一份技能。本插件现已声明角色模式 ID `loji`、显示名「长征机/逻辑」，人格源自根目录 `SKILL.md` 的角色身份与行为规则。**已在本机 DSH Desktop（`0.2.2-rc.5`, Electron 44.7.0）完成安装、真实多轮对话、记忆写盘与跨会话恢复验收**：Standard 与「长征机/逻辑」两种模式各 2 轮真实对话正常，`references/` 与 `research/` 资源解析、预设可见性、以及「对话代号不写盘」的记忆合同均已观测；升级、回滚与 bundle 缺失冲突演练通过；在隔离目录完成真实写盘（`memory.md` 3026 → 3431 字节、写入前后 sha256 核验一致）并由另一个新会话读回。固定快照已迁移到 `0.2.2-rc.5`，`verify-install` 报 `drift: matched`、`overall: supported`（退出码 0）。完整证据见 [Desktop 验收记录](docs/DESKTOP_ACCEPTANCE.md)。原 `dsh-loji` 插件若已安装，需先核对并移除旧插件，避免同名技能重复注册。用户自行安装的同名技能可能优先于随包版本。
+| 安装项 | 当前源码版本 |
+| --- | --- |
+| 当前适配包版本 | 1.0.1 |
+| 当前捆绑技能版本 | 1.1.5 |
 
-默认目录为 `~/.dsh/skills`，上述命令遵守已设置的 `DSH_HOME`。启用默认技能目录时也可使用 `~/.agents/skills`，或 `DSH_AGENTS_HOME` 下的 `skills`；自定义目录按 [客户端文档](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/README.md) 配置。本版本在 DSH Desktop 上完成了插件加载与对话验收，但「跨会话记忆写盘与恢复」未在 Desktop 上单独验收（本轮按记忆合同未触发写入）。
+适配包名为 `loji-dsh`，技能注册名为 `loji-skill`。适配器直接读取根目录 `SKILL.md` 和相关资源，角色预设 ID 为 `loji`，显示名为「长征机/逻辑」。已有 `dsh-loji` 插件时，先核对并移除旧插件，避免重复注册。自行安装的同名技能可能优先于随包版本。
+
+- **真机记忆验收**在 DSH Desktop `0.2.2-rc.5`（Electron `44.7.0`）上使用捆绑技能 **1.1.4** 的链接安装产物进行。隔离目录中的记忆经真实对话写盘，另一新会话成功读回。该产物的 `verify-install` 返回 `drift: matched` 和 `overall: supported`。 [真机验收记录](docs/DESKTOP_ACCEPTANCE.md)
+
+- **发布归档首次安装**使用 `loji-dsh-1.0.1.tgz`，在 DSH Web 和 Desktop `0.2.2-rc.5` 的空配置中验证插件启用和预设可选。当前源码捆绑的技能仍待 DSH 真机复测跨会话写盘和读回。 [首次安装记录](docs/DESKTOP_ACCEPTANCE.md#loji-dsh-101-首次安装)
+
+默认目录为 `~/.dsh/skills`，上述命令遵守已设置的 `DSH_HOME`。启用默认技能目录时也可使用 `~/.agents/skills`，或 `DSH_AGENTS_HOME` 下的 `skills`。自定义目录按客户端文档配置。 [DSH 技能目录文档](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/README.md)
 
 </details>
 

@@ -1,6 +1,8 @@
 """L120-01: executable migration cases from the original 21-case matrix."""
 
+import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -10,6 +12,7 @@ from unittest.mock import patch
 
 from l120_support import FIXTURES, GROUPS, ROOT
 from scripts import memory_io as io, memory_schema as schema
+from scripts.memory_state import Host, MemoryState
 from scripts.migrate_memory import AccessError, migrate
 
 V1 = (FIXTURES / "memory-v1.synthetic.md").read_bytes()
@@ -98,6 +101,34 @@ class MigrationCases(unittest.TestCase):
         self.assertIn(b"would set schema 2", proc.stdout)
         self.assertEqual(self.snapshot(), before)
         self.assertFalse(parent.exists())
+
+    def test_managed_migration_examples(self):
+        state = MemoryState(self.root, Host(state_write=True))
+        state.configure("explicit", user_confirmed=True)
+        before = self.snapshot()
+        guide = (ROOT / "references/EPISODIC_MEMORY.md").read_text(encoding="utf-8")
+        examples = [shlex.split(line) for line in guide.splitlines()
+                    if line.startswith("    python scripts/memory_state.py migrate ")]
+        self.assertEqual(len(examples), 3)
+        paths = {"PATH": str(self.root), "NEW_PATH": str(self.target)}
+
+        def run(example):
+            args = [paths.get(arg, arg) for arg in example[1:]]
+            proc = subprocess.run([sys.executable, "-B", *args], cwd=ROOT, capture_output=True)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            return json.loads(proc.stdout)
+
+        self.assertEqual(run(examples[0])["status"], "would_migrate")
+        self.assertEqual(self.snapshot(), before)
+
+        self.assertEqual(run(examples[1])["status"], "migrated")
+        self.assertEqual(self.snapshot()["memory.md"], before["memory.md"])
+        self.assertEqual(schema.parse(self.target.read_text(encoding="utf-8")).version, 2)
+
+        result = run(examples[2])
+        self.assertEqual(result["status"], "migrated")
+        self.assertEqual(self.source.read_bytes(), self.target.read_bytes())
+        self.assertEqual(Path(result["backup"]).read_bytes(), V1)
 
     def test_M06(self):
         for target in (schema.upgrade(schema.parse(V1.decode())).encode(), b"SYNTHETIC OTHER"):

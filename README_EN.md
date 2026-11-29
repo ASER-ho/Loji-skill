@@ -187,9 +187,20 @@ v1.1.3 validated project-level installation and configuration; v1.1.4's follow-u
 }
 ```
 
-**DSH plugin installation:** `dsh plugin add github:ASER-ho/Loji-skill`. The repo-root package `loji-dsh` is version `1.0.1`, with its adapter under [`loji-dsh/`](loji-dsh/README.md). It registers the stable skill ID `loji-skill` (bundled skill version `1.1.4`). The plugin now declares preset ID `loji`, display name `长征机/逻辑`, with its persistent persona generated from the canonical root `SKILL.md`. **Installed and validated in a real DSH Desktop host** (`0.2.2-rc.5`, Electron 44.7.0): two real multiround dialogues in both Standard mode and the `长征机/逻辑` preset, packaged `references/` and `research/` resolution, preset visibility, and the memory contract (a conversational codename is not written to disk) were observed; upgrade, rollback and bundle-missing conflict drills passed; a real memory write in an isolated directory (`memory.md` 3026 → 3431 bytes with matching sha256 before/after) was read back by a second, fresh session. The pinned snapshot now matches the host at `0.2.2-rc.5`, and `verify-install` reports `drift: matched`, `overall: supported` (exit 0). See the [Desktop acceptance record](docs/DESKTOP_ACCEPTANCE.md) for evidence. Check and remove old `dsh-loji` installations before installing the renamed package to avoid duplicate providers.
+Install the DSH plugin with `dsh plugin add github:ASER-ho/Loji-skill`. The adapter lives under [`loji-dsh/`](loji-dsh/README.md).
 
-The default is `~/.dsh/skills`; the commands honor `DSH_HOME` when set. With default roots enabled, `~/.agents/skills` or the `skills` directory under `DSH_AGENTS_HOME` is also supported. Configure custom roots using the [client documentation](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/README.md). This release has not completed equivalent DeepSeek Harness session-restoration validation.
+| Installation item | Current source version |
+| --- | --- |
+| Current package version | 1.0.1 |
+| Current bundled skill version | 1.1.5 |
+
+The `loji-dsh` package registers the `loji-skill` ID. The adapter loads the root `SKILL.md` and its resources. The preset ID is `loji` and its display name is `长征机/逻辑`. Check for and remove any old `dsh-loji` plugin before installing to avoid duplicate registration. A separately installed skill with the same name can take precedence over the bundled skill.
+
+- **Desktop memory validation** used a locally linked build bundling skill **1.1.4** on DSH Desktop `0.2.2-rc.5` (Electron `44.7.0`). A real conversation wrote memory in an isolated directory, and a fresh session read it back. For that build, `verify-install` reported `drift: matched` and `overall: supported`. [Desktop acceptance record](docs/DESKTOP_ACCEPTANCE.md)
+
+- **First installation of the published archive** used `loji-dsh-1.0.1.tgz` in clean profiles on DSH Web and Desktop `0.2.2-rc.5`. That run verified that the plugin was enabled and the preset was selectable. Cross-session memory writes and readback with the current bundled skill are still pending on DSH. [First-installation record](docs/DESKTOP_ACCEPTANCE.md#loji-dsh-101-首次安装)
+
+The default directory is `~/.dsh/skills`, and the commands honor `DSH_HOME` when set. With default roots enabled, `~/.agents/skills` or the `skills` directory under `DSH_AGENTS_HOME` is also supported. See the client documentation to configure custom roots. [DSH skill directory documentation](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/README.md)
 
 </details>
 

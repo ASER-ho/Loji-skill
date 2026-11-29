@@ -3,20 +3,20 @@
 
 The skill version appears in several human-maintained places. ``npm run
 check:meta`` only compares ``SKILL.md`` with ``loji-dsh/lib/skill-meta.json``,
-so a release that bumps the skill without touching ``CHANGELOG.md``,
-``ROADMAP.md`` or ``loji-dsh/README.md`` stays green in CI while the published
+so a release that bumps the skill without updating the changelog, roadmap,
+or installation READMEs stays green in CI while the published
 documents describe a different version. This script closes that gap.
 
 It checks:
 
 1. ``SKILL.md`` frontmatter ``metadata.version`` exists and is semver.
 2. ``loji-dsh/lib/skill-meta.json`` agrees with it.
-3. ``loji-dsh/README.md`` "Current bundled skill version" agrees with it.
+3. The bundled skill version agrees with it in both root READMEs and
+   ``loji-dsh/README.md``.
 4. ``ROADMAP.md`` "Current release" agrees with it.
 5. ``CHANGELOG.md`` opens with that version, or with an explicit
    ``## Unreleased`` section that is then reported as a warning.
-6. ``package.json`` version agrees with the documented "Current package
-   version"; package and skill versions stay independent by design.
+6. ``package.json`` agrees with the package version in those same READMEs.
 
 An unreleased section is allowed while work is in flight, but it must be
 mirrored in ``ROADMAP.md`` so the two documents cannot drift apart silently.
@@ -41,11 +41,14 @@ ROADMAP_RELEASE = re.compile(r"^##\s+Current release:\s*v?(\d+\.\d+\.\d+)\s*$", 
 CHANGELOG_HEADING = re.compile(r"^##\s+(.+)$", re.MULTILINE)
 CHANGELOG_VERSION = re.compile(r"^v?(\d+\.\d+\.\d+)")
 README_SKILL_VERSION = re.compile(
-    r"Current bundled skill version\s*\|\s*v?(\d+\.\d+\.\d+)"
+    r"\|[ \t]*(?:Current bundled skill version|当前捆绑技能版本)[ \t]*\|"
+    r"[ \t]*v?(\d+\.\d+\.\d+)(?: +\([^|\r\n]*\))?[ \t]*\|"
 )
 README_PACKAGE_VERSION = re.compile(
-    r"Current package version\s*\|\s*v?(\d+\.\d+\.\d+)"
+    r"\|[ \t]*(?:Current package version|当前适配包版本)[ \t]*\|"
+    r"[ \t]*v?(\d+\.\d+\.\d+)[ \t]*\|"
 )
+INSTALL_READMES = ("README.md", "README_EN.md", "loji-dsh/README.md")
 
 
 class Report:
@@ -112,20 +115,21 @@ def check_skill_meta(root: Path, version: str, report: Report) -> None:
         )
 
 
-def check_dsh_readme(root: Path, version: str, report: Report) -> None:
-    text = read(root / "loji-dsh" / "README.md", report, "loji-dsh/README.md")
-    if text is None:
-        return
-    matched = README_SKILL_VERSION.search(text)
-    if not matched:
-        report.error(
-            "loji-dsh/README.md: no 'Current bundled skill version' row to cross-check"
-        )
-    elif matched.group(1) != version:
-        report.error(
-            f"loji-dsh/README.md: bundled skill version={matched.group(1)!r}, "
-            f"expected {version!r}"
-        )
+def check_install_readmes(root: Path, skill: str, package: str | None, report: Report) -> None:
+    fields = (
+        ("bundled skill version", README_SKILL_VERSION, skill),
+        ("package version", README_PACKAGE_VERSION, package),
+    )
+    for name in INSTALL_READMES:
+        text = read(root / name, report, name)
+        if text is None:
+            continue
+        for label, pattern, expected in fields:
+            matches = pattern.findall(text)
+            if len(matches) != 1:
+                report.error(f"{name}: expected exactly one valid {label} row")
+            elif expected is not None and matches[0] != expected:
+                report.error(f"{name}: {label}={matches[0]!r}, expected {expected!r}")
 
 
 def check_roadmap(root: Path, version: str, report: Report) -> bool:
@@ -170,34 +174,21 @@ def check_changelog(root: Path, version: str, report: Report) -> bool:
     return False
 
 
-def check_package_version(root: Path, report: Report) -> None:
+def package_version(root: Path, report: Report) -> str | None:
     path = root / "package.json"
     text = read(path, report, "package.json")
     if text is None:
-        return
+        return None
     try:
         data = json.loads(text)
     except json.JSONDecodeError as exc:
         report.error(f"package.json: invalid JSON: {exc}")
-        return
-    package_version = data.get("version")
-    if not isinstance(package_version, str) or not SEMVER.match(package_version):
-        report.error(f"package.json: version={package_version!r} is not semver")
-        return
-    readme = read(root / "loji-dsh" / "README.md", report, "loji-dsh/README.md")
-    if readme is None:
-        return
-    matched = README_PACKAGE_VERSION.search(readme)
-    if not matched:
-        report.error(
-            "loji-dsh/README.md: no 'Current package version' row to cross-check "
-            "package.json"
-        )
-    elif matched.group(1) != package_version:
-        report.error(
-            f"loji-dsh/README.md: current package version={matched.group(1)!r}, "
-            f"package.json={package_version!r}"
-        )
+        return None
+    version = data.get("version")
+    if not isinstance(version, str) or not SEMVER.fullmatch(version):
+        report.error(f"package.json: version={version!r} is not semver")
+        return None
+    return version
 
 
 def run(root: Path = ROOT) -> Report:
@@ -206,9 +197,7 @@ def run(root: Path = ROOT) -> Report:
     if version is None:
         return report
     check_skill_meta(root, version, report)
-    check_dsh_readme(root, version, report)
-    # package.json carries an independent package version.
-    check_package_version(root, report)
+    check_install_readmes(root, version, package_version(root, report), report)
     roadmap_unreleased = check_roadmap(root, version, report)
     changelog_unreleased = check_changelog(root, version, report)
     if changelog_unreleased and not roadmap_unreleased:
