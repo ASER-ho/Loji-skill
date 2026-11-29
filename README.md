@@ -6,7 +6,7 @@
 
 基于 TFR 的角色化 AI Skill，融合四种表达形态、本地记忆与判断连续性。
 
-[![Release](https://img.shields.io/github/v/release/ASER-ho/Loji-skill?color=d32f2f&label=release)](https://github.com/ASER-ho/Loji-skill/releases) [![License](https://img.shields.io/github/license/ASER-ho/Loji-skill?color=d32f2f)](LICENSE) [![Agent Skills](https://img.shields.io/badge/format-Agent%20Skills-d32f2f)](https://agentskills.io/specification) [![Stars](https://img.shields.io/github/stars/ASER-ho/Loji-skill?color=d32f2f&style=flat)](https://github.com/ASER-ho/Loji-skill/stargazers)
+[![Release](https://img.shields.io/github/v/release/ASER-ho/Loji-skill?color=d32f2f&label=release)](https://github.com/ASER-ho/Loji-skill/releases) [![License](https://img.shields.io/github/license/ASER-ho/Loji-skill?color=d32f2f)](LICENSE) [![Agent Skills](https://img.shields.io/badge/format-Agent%20Skills-d32f2f)](https://agentskills.io/specification) 
 
 **中文** · [English](README_EN.md) · [变更记录](CHANGELOG.md) · [路线图](ROADMAP.md)
 
