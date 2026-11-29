@@ -95,9 +95,12 @@ def _judgment_hits(doc, kind, key, literal):
                 other.append(edge)
         for edge, relation in affected:
             hits.append(_hit(row, *relation, edge=edge, other_basis=other))
-        for field in ("stance", "outcome", "lesson"):
+        for field in ("stance", "outcome", "lesson", "topic", "topic_key", "user_position"):
             if relation := _text_relation(getattr(judgment, field) or "", kind, key, literal):
                 hits.append(_hit(row, *relation, field=field))
+        for item, condition in enumerate(judgment.would_change_if, 1):
+            if relation := _text_relation(condition, kind, key, literal):
+                hits.append(_hit(row, *relation, field="would_change_if", item=item))
     return {"judgment": hits}
 
 

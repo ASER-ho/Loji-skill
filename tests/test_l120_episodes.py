@@ -181,6 +181,40 @@ class IntegrityCases(StateCase):
         self.assertRegex(result["id"], r"^E-[0-9a-f]{32}$")
         self.assertEqual(self.context()["episodes"][0]["id"], result["id"])
 
+    def test_retryable_add_detects_aba_after_forget_and_preserves_expected_digest(self):
+        memory_before = io.read(self.memory)
+        token = em.episode_write_token(memory_before.version)
+        self.assertEqual(self.add(write_token=token)["status"], "updated")
+        before = self.snapshot()
+        self.assertEqual(self.add(write_token=token), {"status": "no_op", "id": BASE["id"]})
+        self.assertEqual(self.snapshot(), before)
+        self.rejected(lambda: self.add(dict(BASE, summary="Different request"), write_token=token),
+                      io.MemoryConflictError)
+        self.rejected(lambda: self.add(write_token=token, expected_digest=memory_before.version.sha256),
+                      io.MemoryConflictError)
+        self.change("forget", {"id": BASE["id"]})
+        self.assertEqual(io.read(self.memory).version.sha256, memory_before.version.sha256)
+        self.rejected(lambda: self.add(write_token=token), io.MemoryConflictError)
+        self.assertEqual(self.read_state().episodes, [])
+
+    def test_retryable_correction_preserves_history_without_reactivation(self):
+        self.add()
+        token = em.episode_write_token(io.read_version(self.memory))
+        row = episode(dict(BASE, id="E-retry-correction", summary="Corrected fact"),
+                      kind="correction_or_learning")
+        row.pop("state")
+        row["replaces"] = BASE["id"]
+        self.assertEqual(self.change("add", row, write_token=token)["status"], "updated")
+        before = self.snapshot()
+        self.assertEqual(self.change("add", row, write_token=token)["status"], "no_op")
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual([r["state"] for r in self.read_state().episodes], ["corrected", "active"])
+        self.change("transition", {"id": row["id"], "state": "archived"})
+        self.rejected(lambda: self.change("add", row, write_token=token), io.MemoryConflictError)
+        self.change("forget", {"id": row["id"]})
+        self.rejected(lambda: self.change("add", row, write_token=token), io.MemoryConflictError)
+        self.assertEqual([r["state"] for r in self.read_state().episodes], ["corrected"])
+
 
 class ContinuityCases(StateCase):
     def test_fresh_processes_D01_to_D08(self):
@@ -366,6 +400,31 @@ class MatterScopeCases(StateCase):
         self.assertIsNone(result["episodes"][1]["replaces"])
         self.assertEqual(set(result["judgment_evidence"]), {"J-SYN-002"})
         self.assertEqual(set(result["judgment_evidence"]["J-SYN-002"]), {"stance", "basis"})
+
+    def test_as_of_excludes_future_judgment_references_and_evidence(self):
+        future_date = "2040-01-05"
+        future = dict(RECORDS[2], id="J-future", topic_key="future",
+                      created_at=future_date, updated_at=future_date,
+                      stance="SYNTH future stance", basis=["SYNTH future basis"])
+        retracted = dict(future, id="J-future-retracted", topic_key="future-retracted", status="retracted")
+        self.ledger.write_bytes(ledger_text([*RECORDS, future, retracted]).encode())
+        self.write_state([
+            dict(self.alpha, related_judgments=["J-future", "J-SYN-002", "J-future-retracted"]),
+            dict(self.alpha, id="E-only-future", related_judgments=["J-future"]),
+        ])
+        before = em.context(self.memory, self.ledger, as_of=AS_OF, matters=["alpha"], **AUTH)
+        self.assertEqual([ep["id"] for ep in before["episodes"]], ["E-alpha"])
+        self.assertEqual(before["episodes"][0]["related_judgments"], ["J-SYN-002"])
+        self.assertEqual(before["episodes"][0]["historical_judgment_ids"], [])
+        self.assertEqual(list(before["judgment_evidence"]), ["J-SYN-002"])
+
+        on_date = em.context(self.memory, self.ledger, as_of=future_date, matters=["alpha"], **AUTH)
+        self.assertEqual([ep["id"] for ep in on_date["episodes"]], ["E-alpha", "E-only-future"])
+        self.assertEqual(on_date["episodes"][0]["related_judgments"], ["J-future", "J-SYN-002"])
+        self.assertEqual(on_date["episodes"][0]["historical_judgment_ids"], ["J-future-retracted"])
+        self.assertEqual(on_date["judgment_evidence"]["J-future"],
+                         {"stance": future["stance"], "basis": tuple(future["basis"])})
+        self.assertNotIn("J-future-retracted", on_date["judgment_evidence"])
 
     def test_expiry_boundary_and_expired_or_future_conflicts(self):
         self.write_state([

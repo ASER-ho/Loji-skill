@@ -64,6 +64,42 @@ class MemoryImpactTests(unittest.TestCase):
         limited = impact.audit(self.state, kind="source", key="artifact:one", purpose="impact", lookup_budget=1)
         self.assertEqual(limited["carriers"][3]["state"], "unscanned")
 
+    def test_judgment_residue_locates_topic_position_and_change_conditions(self):
+        markers = {field: f"[SYNTH-{field}]" for field in ("topic_key", "topic", "user_position", "would_change_if")}
+        record = dict(RECORDS[2], **markers)
+        record["would_change_if"] = ["Independent synthetic condition", markers["would_change_if"]]
+        self.write_snapshots(records=[record])
+        for field, marker in markers.items():
+            with self.subTest(field=field):
+                result = impact.audit(self.state, kind="judgment", literal=marker,
+                                      purpose="residue", carriers=["judgment"])
+                row = next(row for row in result["carriers"] if row["carrier"] == "judgment")
+                match = dict(row=1, field=field, relation="possible", basis="literal_overlap")
+                if field == "would_change_if":
+                    match["item"] = 2
+                self.assertEqual(row["state"], "checked")
+                self.assertEqual(row["hits"], [match])
+                self.assertNotIn(marker, json.dumps(result))
+
+    def test_judgment_residue_distinguishes_missing_hits_and_incomplete_access(self):
+        self.write_snapshots()
+        request = dict(kind="judgment", literal="SYNTH-no-match", purpose="residue")
+        for options, status, reason in (
+            (dict(carriers=["judgment"]), "checked", None),
+            (dict(carriers=[]), "unscanned", None),
+            (dict(carriers=["judgment"], lookup_budget=0), "unscanned", "lookup_budget"),
+        ):
+            with self.subTest(status=status, reason=reason):
+                report = impact.audit(self.state, **request, **options)
+                row = next(row for row in report["carriers"] if row["carrier"] == "judgment")
+                self.assertEqual((row["state"], row.get("reason"), row["hits"]), (status, reason, []))
+        self.state.configure("off", user_confirmed=True)
+        with patch.object(io, "read", side_effect=AssertionError("authorization denied")):
+            report = impact.audit(self.state, **request, carriers=["judgment"])
+        row = next(row for row in report["carriers"] if row["carrier"] == "judgment")
+        self.assertEqual((row["state"], row["reason"], row["hits"]),
+                         ("unavailable", "authorization_or_state", []))
+
     def test_unapproved_paths_and_off_never_open_bodies(self):
         with patch.object(io, "read", side_effect=AssertionError("unexpected content read")):
             with self.assertRaisesRegex(ValueError, "invalid approved backup basename"):
@@ -82,7 +118,9 @@ class MemoryImpactTests(unittest.TestCase):
                    "--byte-budget", str(impact.MIN_REPORT_BYTES)]
         run = subprocess.run(command, input=request.encode("utf-8"), capture_output=True, check=True)
         self.assertLessEqual(len(run.stdout), impact.MIN_REPORT_BYTES)
-        self.assertTrue(json.loads(run.stdout)["truncated"])
+        budget_report = json.loads(run.stdout)
+        self.assertTrue(budget_report["truncated"])
+        self.assertEqual(budget_report["reason"], "byte_budget")
         with patch.object(impact, "_unchanged", return_value=False):
             result = impact.audit(self.state, kind="judgment", key=RECORDS[0]["id"], purpose="impact")
         self.assertEqual(result["current_target"], "unknown")

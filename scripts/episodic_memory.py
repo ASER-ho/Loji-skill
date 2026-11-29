@@ -60,7 +60,7 @@ def context(memory, ledger=None, *, policy, consent, domain=None, as_of=None, ma
 
 
 def project_context(doc, judgments, *, domain, as_of, matters):
-    """Apply the existing lifecycle and exact-matter rules to authorized snapshots."""
+    """Apply date, current lifecycle and exact-matter filters to authorized snapshots."""
     if matters is not None:
         schema.require(isinstance(matters, list) and all(schema.nonempty(x) for x in matters),
                        "matters must be a list of nonempty exact matter names")
@@ -74,16 +74,15 @@ def project_context(doc, judgments, *, domain, as_of, matters):
     for ep in eligible:
         if ep["state"] != "active" or ep["relevance"] in disputed:
             continue
-        active_refs = [ref for ref in ep["related_judgments"] if judgments[ref].status == "active"]
+        dated_refs = [ref for ref in ep["related_judgments"] if judgments[ref].created_at <= as_of]
+        active_refs = [ref for ref in dated_refs if judgments[ref].status == "active"]
         if not active_refs:
             continue
         current.append({
             **ep,
             "related_judgments": active_refs,
             "replaces": None,  # No superseded Episode identifiers in the current view.
-            "historical_judgment_ids": [
-                ref for ref in ep["related_judgments"] if ref not in active_refs
-            ],
+            "historical_judgment_ids": [ref for ref in dated_refs if ref not in active_refs],
         })
     if matters is not None:
         current = [ep for ep in current if ep["relevance"] in matters]
@@ -124,13 +123,24 @@ def _record_outcome(calibration, data):
     return True
 
 
-def _add_episode(episodes, data):
+def episode_write_token(version: memory_io.MemoryVersion) -> str:
+    """Bind a new retryable write to the file generation, not just its content."""
+    return memory_io.sha256_bytes(json.dumps(vars(version), sort_keys=True).encode("ascii"))
+
+
+def _episode_record(data):
     record = dict(data)
-    replaces = record.pop("replaces", None)
-    record.setdefault("id", f"E-{uuid4().hex}")
+    if "id" not in record:
+        record["id"] = f"E-{uuid4().hex}"
     record.setdefault("expires_on", None)
+    record.setdefault("replaces", None)
     schema.require("state" not in record, "new Episode state is assigned by the writer")
     record["state"] = "active"
+    return record
+
+
+def _add_episode(episodes, record):
+    replaces = record["replaces"]
     if replaces is not None:
         schema.require(record.get("kind") == "correction_or_learning",
                        "replacement must be a correction")
@@ -140,9 +150,25 @@ def _add_episode(episodes, data):
                        schema.valid_date(record.get("date")) and old["date"] <= record["date"],
                        "invalid correction target")
         old["state"] = "corrected"
-    record["replaces"] = replaces
     episodes.append(record)
-    return record["id"]
+
+
+def _already_recorded(episodes, record, token, version):
+    if not isinstance(token, str) or len(token) != 64 or any(c not in "0123456789abcdef" for c in token):
+        raise schema.FormatError("invalid Episode write token")
+    for existing in episodes:
+        if existing["id"] != record["id"]:
+            continue
+        if dict(existing, state="active") != record:
+            raise memory_io.MemoryConflictError("Episode ID conflicts with existing content")
+        if existing["state"] != "active" or (
+            existing["expires_on"] is not None and existing["expires_on"] < date.today().isoformat()
+        ):
+            raise memory_io.MemoryConflictError("Episode is no longer active")
+        return True
+    if token != episode_write_token(version):
+        raise memory_io.MemoryConflictError("Episode absent and original Memory generation changed")
+    return False
 
 
 def _find(episodes, eid):
@@ -154,7 +180,7 @@ def _find(episodes, eid):
 
 def mutate(
     memory, ledger, action, data, *, policy, consent,
-    user_requested=False, eligible_and_private=False, expected_digest=None,
+    user_requested=False, eligible_and_private=False, expected_digest=None, write_token=None,
 ):
     """The host attests to the semantic and privacy checks before any write.
 
@@ -169,13 +195,19 @@ def mutate(
     if action in ("transition", "forget", "forget-domain") and user_requested is not True:
         raise AccessError("maintenance requires a specific user request")
     schema.require(isinstance(data, dict), "operation requires a JSON object")
+    if write_token is not None:
+        schema.require(action == "add" and "id" in data, "Episode write token requires add with a stable ID")
     doc, snapshot = _load(memory, policy, consent, write=True, requested=user_requested is True)
     if expected_digest is not None and expected_digest != snapshot.version.sha256:
         raise memory_io.MemoryConflictError("Memory changed since the host inspected it")
     _, ledger_version = _ledger(doc.episodes, ledger, policy, consent)
     eid = None
     if action == "add":
-        eid = _add_episode(doc.episodes, data)
+        record = _episode_record(data)
+        eid = record["id"]
+        if write_token is not None and _already_recorded(doc.episodes, record, write_token, snapshot.version):
+            return {"status": "no_op", "id": eid}
+        _add_episode(doc.episodes, record)
     elif action == "transition":
         schema.require(data.keys() == {"id", "state"}, "invalid transition fields")
         ep = _find(doc.episodes, data["id"])
@@ -221,12 +253,15 @@ def main(argv=None):
     parser.add_argument("--domain")
     parser.add_argument("--matters", help="context only: JSON array of exact relevance names; [] selects none")
     parser.add_argument("--as-of", help="defaults to the local calendar date")
+    parser.add_argument("--episode-write-token", help="original Memory generation for a retryable add")
     parser.add_argument("--user-requested", action="store_true")
     parser.add_argument("--eligible-and-private", action="store_true",
                         help="assert the host performed semantic eligibility and privacy checks")
     args = parser.parse_args(argv)
     if args.action != "context" and args.matters is not None:
         parser.error("--matters is only supported for context")
+    if args.action != "add" and args.episode_write_token is not None:
+        parser.error("--episode-write-token is only supported for add")
     auth = {"policy": args.policy, "consent": args.consent}
     try:
         if args.action == "context":
@@ -241,7 +276,7 @@ def main(argv=None):
             data = schema.decode_json(sys.stdin.buffer.read().decode("utf-8"))
             result = mutate(
                 args.memory, args.ledger, args.action, data, user_requested=args.user_requested,
-                eligible_and_private=args.eligible_and_private, **auth,
+                eligible_and_private=args.eligible_and_private, write_token=args.episode_write_token, **auth,
             )
     except (OSError, ValueError, memory_io.MemoryIOError, judgment_ledger.JudgmentLedgerError) as exc:
         print(f"Memory operation refused: {exc}", file=sys.stderr)

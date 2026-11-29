@@ -3,6 +3,8 @@
 This file is the repository-local contract for the current release. It is
 written to be readable without access to any maintainer-only workspace.
 
+Unreleased v1.1.6 maintenance is tracked in [CHANGELOG.md](CHANGELOG.md).
+
 ## Current release: v1.1.5
 
 > The `loji-dsh` 1.0.1 packaging and CI changes are recorded in [CHANGELOG.md](CHANGELOG.md).

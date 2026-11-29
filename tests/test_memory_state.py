@@ -266,6 +266,43 @@ class MemoryStateTests(unittest.TestCase):
         self.assertTrue(state["can_read"])
         self.assertFalse(state["can_write"])
 
+    def test_retryable_episode_cli_reauthorizes_after_concurrent_replays(self):
+        self.choose("explicit")
+        args = [sys.executable, "-B", str(ROOT / "scripts/memory_state.py")]
+        host = ["--memory-dir", str(self.folder), "--accept-saved", "--state-read",
+                "--body-read", "--body-write"]
+        read = ["read-memory", *host]
+        default = subprocess.run([*args, *read], capture_output=True, check=True, timeout=15)
+        self.assertEqual(set(json.loads(default.stdout)), {"text"})
+        response = subprocess.run([*args, *read, "--with-episode-write-token"],
+                                  capture_output=True, check=True, timeout=15)
+        token = json.loads(response.stdout)["episode_write_token"]
+        payload = self.record()
+        payload.pop("expires_on")
+        payload.pop("replaces")
+        command = [*args, "mutate", *host, "--operation", "add", "--data", json.dumps(payload),
+                   "--episode-write-token", token, "--user-requested", "--eligible-and-private"]
+        with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as other:
+            run = subprocess.run(command, capture_output=True, check=True, timeout=15)
+            stdout, stderr = other.communicate(timeout=15)
+            self.assertEqual(other.returncode, 0, stderr)
+        results = [json.loads(run.stdout), json.loads(stdout)]
+        self.assertCountEqual([result["status"] for result in results], ["no_op", "updated"])
+        self.assertEqual([result["id"] for result in results], [payload["id"]] * 2)
+        self.assertEqual(len(schema.parse(self.state.read_memory().text).episodes), 1)
+        self.assertEqual(len(list(self.folder.glob("memory.md.bak.*"))), 1)
+
+        self.choose("read_only")
+        before = self.body_snapshot()
+        denied = subprocess.run(command, capture_output=True, timeout=15)
+        self.assertEqual(denied.returncode, 2)
+        self.assertEqual(json.loads(denied.stderr)["error"], "AccessError")
+        with patch.object(io, "read", side_effect=AssertionError("body opened")):
+            with self.assertRaises(ms.AccessError):
+                self.state.mutate("add", payload, write_token=token,
+                                  user_requested=True, eligible_and_private=True)
+        self.assertEqual(self.body_snapshot(), before)
+
     def test_no_directory_discovery_or_other_agent_access(self):
         self.choose("read_only")
         with patch.object(Path, "rglob", side_effect=AssertionError("directory search")), \

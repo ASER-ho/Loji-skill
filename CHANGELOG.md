@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — v1.1.6 Reliability & Persona Refinement
+
+- 历史经历查询按查询日过滤尚未创建的判断；只读残留审计补齐判断主题、用户立场和改判条件。
+- Episode 新增基于稳定 ID 与原始文件版本的安全重试。共同事实指南沿用普通 Memory 与既有 Judgment 引用规则。
+- 统一「征酱」昵称及形态、价值路线的来源说明，优化团队效率场景的首轮示例。
+
 ## v1.1.5（技能） / loji-dsh 1.0.1（适配包）— Memory Integrity & Experience Reliability
 
 - L115-01：扩展行为评测计划、单臂评分、配对比较、冻结排程与成本/超时记录；没有有效原生数据时保持 `NOT_RUN`，不以确定性结果替代行为证据。
