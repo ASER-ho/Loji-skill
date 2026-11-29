@@ -236,9 +236,7 @@ def main(argv=None):
     parser.add_argument("--host-consent")
     args = parser.parse_args(argv)
     try:
-        data = sys.stdin.buffer.read(recovery.MAX_REQUEST_BYTES + 1)
-        schema.require(len(data) <= recovery.MAX_REQUEST_BYTES, "audit request exceeds input limit")
-        request = schema.decode_json(data.decode("utf-8"))
+        request = schema.read_json_request(sys.stdin.buffer, purpose="audit")
         schema.require(isinstance(request, dict), "audit request must be an object")
         state = ms.MemoryState(args.memory_dir, ms.Host(
             accept_saved=args.accept_saved, state_read=args.state_read, body_read=args.body_read,

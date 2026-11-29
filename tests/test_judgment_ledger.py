@@ -6,6 +6,7 @@ Every fixture is synthetic and lives under TemporaryDirectory. No real
 
 from __future__ import annotations
 
+import codecs
 import json
 import multiprocessing
 import os
@@ -13,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
@@ -190,6 +192,17 @@ class SchemaTests(LedgerTestCase):
 
 
 class CrossRecordTests(LedgerTestCase):
+    def test_cycle_order_and_deduplication_with_a_tail(self) -> None:
+        rows = [
+            make_judgment(id="J-TAIL", supersedes="J-B"),
+            make_judgment(id="J-A", status="superseded", supersedes="J-B"),
+            make_judgment(id="J-B", status="superseded", supersedes="J-A"),
+        ]
+        self.assertEqual(jl.validate_judgments(rows), [
+            "J-B: multiple judgments supersede the same record",
+            "supersedes cycle detected: J-B -> J-A -> J-B",
+        ])
+
     def test_duplicate_id(self) -> None:
         errors = jl.validate_judgments(
             [make_judgment(), make_judgment(topic_key="other.topic")]
@@ -319,6 +332,11 @@ class CrossRecordTests(LedgerTestCase):
 
 
 class ParseTests(LedgerTestCase):
+    def test_doubled_or_misplaced_bom_does_not_enable_frontmatter(self) -> None:
+        for prefix in ("\ufeff\ufeff", " \ufeff", "\n\ufeff"):
+            with self.subTest(prefix=prefix), self.assertRaises(jl.JudgmentParseError):
+                jl.parse_ledger(prefix + HEADER)
+
     def test_missing_frontmatter(self) -> None:
         with self.assertRaises(jl.JudgmentParseError):
             jl.parse_ledger("# no frontmatter\n")
@@ -482,6 +500,42 @@ class RevisionTests(LedgerTestCase):
         )
         document = self.load()
         self.assertEqual(len(document.judgments), 2)
+
+    def test_bom_and_line_endings_survive_revision_append_and_readback(self) -> None:
+        auth = dict(policy="auto", consent="granted")
+        unrelated = make_judgment(id="J-UNRELATED", topic_key="synthetic.unrelated")
+        self.original = replace(self.original, outcome="合成结果", lesson="合成经验")
+        for bom in (b"", codecs.BOM_UTF8):
+            for ending in ("\n", "\r\n"):
+                with self.subTest(bom=bool(bom), ending=ending):
+                    original = bom + build_ledger([self.original, unrelated]).replace("\n", ending).encode("utf-8")
+                    self.path.write_bytes(original)
+                    document, version = jl.load_ledger(self.path, **auth)
+                    self.assertEqual(document.judgments, (self.original, unrelated))
+                    self.assertEqual(version.sha256, memory_io.sha256_bytes(original))
+                    revision = jl.revise_judgment(self.path, self.original.id, self.successor(),
+                                                   expected=version, **auth)
+                    updated = self.path.read_bytes()
+                    self.assertEqual(updated.startswith(codecs.BOM_UTF8), bool(bom))
+                    self.assertIn(jl.render_judgment(unrelated).replace("\n", ending).encode(), updated)
+                    if ending == "\r\n":
+                        self.assertNotIn(b"\n", updated.replace(b"\r\n", b""))
+                    self.assertEqual(self.load().judgments, (revision.previous, unrelated, revision.successor))
+                    self.assertEqual(revision.previous, replace(
+                        self.original, status="superseded", updated_at=revision.successor.updated_at))
+                    self.assertEqual(revision.successor.supersedes, self.original.id)
+                    backup = revision.write_result.backup_path
+                    self.assertEqual(backup.read_bytes(), original)
+
+    def test_bom_only_change_invalidates_previous_write_version(self) -> None:
+        auth = dict(policy="auto", consent="granted")
+        original = self.path.read_bytes()
+        self.path.write_bytes(codecs.BOM_UTF8 + original)
+        _, version = jl.load_ledger(self.path, **auth)
+        self.path.write_bytes(original)
+        with self.assertRaises(memory_io.MemoryConflictError):
+            jl.revise_judgment(self.path, self.original.id, self.successor(), expected=version, **auth)
+        self.assertEqual(self.path.read_bytes(), original)
 
     def test_revision_conflict_leaves_external_content(self) -> None:
         version = memory_io.read_version(self.path)

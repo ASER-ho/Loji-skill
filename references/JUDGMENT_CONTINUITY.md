@@ -62,6 +62,8 @@ python scripts/validate_judgments.py JUDGMENTS.md
 
 `outcome` 和 `lesson` 是可选追加字段。`schema_version` 保持 `1`，不因产品版本升级自动迁移真实账本。
 
+账本使用 UTF-8，文件开头可有一个 BOM。写回保留原 BOM 和未改动的字节，新追加块沿用文件首行的 LF 或 CRLF，修订旧块时沿用该块的行尾。版本比较直接使用原始文件字节，增删 BOM 也会触发旧版本写入冲突。
+
 ## 4. 区分用户立场与 Loji 判断
 
 | 内容 | 写入位置 | 说明 |

@@ -390,6 +390,43 @@ class RecoveryContextTests(unittest.TestCase):
         self.assertTrue(json.loads(result.stdout)["truncated"])
         self.assertEqual(json.loads(result.stdout)["unresolved_conflicts"], [])
 
+    def test_cli_writes_utf8_at_the_exact_whole_record_boundary(self):
+        self.case["episodes"] = []
+        content = '限' * 80 + ' ASCII "样件"\\位置\n下一行\t🧪'
+        self.records = [fact("limit", "hard_constraints", content)]
+        self.write_memory()
+        card = recovery.empty_card()
+        card["hard_constraints"] = [{"id": "limit", "text": content, "matter_id": None}]
+        card["sources"] = ["memory:limit"]
+        expected = json.dumps(card, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        legacy = json.dumps(card, ensure_ascii=True, separators=(",", ":")).encode("utf-8")
+        self.assertLess(len(expected), 585)
+        self.assertGreater(len(legacy), 585)
+        self.assertIn("限".encode("utf-8") * 80, expected)
+        self.assertIn(b'\\n', expected)
+        self.assertIn(b'\\"', expected)
+        for limit in (recovery.MIN_BYTE_BUDGET, len(expected) - 1, len(expected), 585):
+            with self.subTest(limit=limit):
+                result = subprocess.run([
+                    sys.executable, str(ROOT / "scripts/recovery_context.py"), "recover",
+                    "--memory-dir", str(self.memory), "--accept-saved", "--state-read", "--body-read",
+                    "--byte-budget", str(limit), "--lookup-budget", "1",
+                ], input=json.dumps({"project": PROJECT, "matters": []}).encode("utf-8"),
+                   capture_output=True, check=True)
+                self.assertLessEqual(len(result.stdout), limit)
+                if limit >= len(expected):
+                    self.assertEqual(result.stdout, expected)
+                else:
+                    self.assertEqual(json.loads(result.stdout), {**recovery.empty_card(), "truncated": True})
+
+    def test_wire_encoding_preserves_ascii_and_escaped_surrogates(self):
+        self.assertEqual(recovery.encode({"text": "ASCII"}), b'{"text":"ASCII"}')
+        content = "汉\ud800"
+        wire = recovery.encode({"text": content})
+        self.assertIn("汉".encode("utf-8"), wire)
+        self.assertIn(b"\\ud800", wire)
+        self.assertEqual(json.loads(wire)["text"], content)
+
 
 class EvidenceIdentityTests(unittest.TestCase):
     def setUp(self):

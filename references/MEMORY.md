@@ -65,7 +65,7 @@ Loji 的核心是**角色与分析**，不依赖任何特定环境能力。面�
 
 ### 宿主提交前的版本核对
 
-若选择基于之前显示的状态，宿主将 status 返回的 state_digest 原样传给 set/reset 的 --expected-digest。预期首次创建可传 absent。对正文执行 mutate 时可传上次授权读取的正文 SHA-256。版本冲突时重新读取并确认本次更改。
+若选择基于之前显示的状态，宿主将 status 返回的 state_digest 原样传给 set/reset 的 --expected-digest。预期首次创建可传 absent。默认 `read-memory` 只返回 `text`。授权读取时可加 `--with-content-digest`，同时取得同一原始字节快照的 `content_digest`，供 `mutate --expected-digest` 检测正文变化。相同字节有相同摘要。用于可安全重试的 Episode add 时，通过 `--with-episode-write-token` 单独取得文件代际 token，按 [Episode 重试合同](EPISODIC_MEMORY.md) 使用。两个可选项可同时提交。版本冲突时重新读取并确认本次更改。
 
 ### 崩溃诊断与回退
 

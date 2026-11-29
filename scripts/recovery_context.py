@@ -23,7 +23,6 @@ else:
 
 PRIORITY = ("hard_constraints", "unresolved_conflicts", "active_goal",
             "confirmed_decisions", "pending_items")
-MAX_REQUEST_BYTES = 256 * 1024
 INSUFFICIENT = "evidence_insufficient"
 UNIT_PREFIX = "loji-unit-v1\n"
 UNIT_FIELDS = {
@@ -41,7 +40,11 @@ def empty_card():
 
 
 def encode(result):
-    return json.dumps(result, ensure_ascii=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    # Existing JSON can contain escaped lone surrogates. Keep those escaped
+    # while emitting Unicode scalar values directly.
+    return json.dumps(result, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode(
+        "utf-8", errors="backslashreplace"
+    )
 
 
 MIN_BYTE_BUDGET = len(encode(empty_card()))
@@ -62,7 +65,7 @@ class _Card:
         if new_source:
             size += len(encode(source)) + bool(sources)
         if self.size + size > self.limit:
-            self.result["truncated"] = True
+            self.mark_truncated()
             return False
         self.size += size
         entries.append(item)
@@ -70,6 +73,11 @@ class _Card:
             sources.append(source)
             self.source_ids.add(source)
         return True
+
+    def mark_truncated(self):
+        if not self.result["truncated"]:
+            self.result["truncated"] = True
+            self.size -= len(b"false") - len(b"true")
 
 
 @dataclass
@@ -208,8 +216,7 @@ def _snapshot(state, auth, selection, budget):
              (row.get("expires_on") is None or row["expires_on"] >= selection.as_of)]
     episodes = [ep for ep in doc.episodes if ep["relevance"] in matters]
     unresolved = sorted({ep["relevance"] for ep in episodes if ep["state"] == "unresolved" and
-                         ep["date"] <= selection.as_of and
-                         (ep["expires_on"] is None or ep["expires_on"] >= selection.as_of)})
+                         em.is_effective(ep, selection.as_of)})
     if (not episodes and selection.judgment_id is None) or not budget.take():
         return _View(facts, [], unresolved, {})
     # Load only when scoped Episodes or an explicitly referenced Judgment need it.
@@ -223,8 +230,7 @@ def _snapshot(state, auth, selection, budget):
     current_judgments = {row.id: row for row in document.judgments
                          if row.status == "active" and row.created_at <= selection.as_of}
     disputed = tuple(row["id"] for row in episodes if row["state"] == "active"
-                     and row["date"] <= selection.as_of
-                     and (row["expires_on"] is None or row["expires_on"] >= selection.as_of)
+                     and em.is_effective(row, selection.as_of)
                      and (None in ordinary_conflicts or row["relevance"] in ordinary_conflicts
                           or row["relevance"] in unresolved))
     current_episodes = []
@@ -287,7 +293,7 @@ def _card(view, limit, statuses, resolve_fact=None):
                 matter = row.get("matter_id")
                 if field == "confirmed_decisions" and (None in missing_restrictions or
                         (matter is None and missing_restrictions) or matter in missing_restrictions):
-                    result.result["truncated"] = True
+                    result.mark_truncated()
                     continue
                 item = {"id": row["id"], "text": row["text"], "matter_id": row.get("matter_id")}
                 if "summary_source_id" in row:
@@ -313,7 +319,7 @@ def _card(view, limit, statuses, resolve_fact=None):
                 if row["kind"] != "important_joint_decision":
                     continue
                 if None in missing_restrictions or row["relevance"] in missing_restrictions:
-                    result.result["truncated"] = True
+                    result.mark_truncated()
                     continue
                 ids = _episode_refs(row) + [source for key in row["related_judgments"]
                                            for source in _judgment_refs(view.judgments[key])]
@@ -329,7 +335,7 @@ def _card(view, limit, statuses, resolve_fact=None):
                                      "requires_recheck": any(statuses.get(key) != "valid" for key in ids)},
                        f"judgment:{row.id}")
     elif view.judgments:
-        result.result["truncated"] = True
+        result.mark_truncated()
     for key, status in statuses.items():
         result.add("evidence_status", {"source_id": key, "status": status}, key)
     return result.result
@@ -540,9 +546,7 @@ def main(argv=None):
     parser.add_argument("--host-consent")
     args = parser.parse_args(argv)
     try:
-        data = sys.stdin.buffer.read(MAX_REQUEST_BYTES + 1)
-        schema.require(len(data) <= MAX_REQUEST_BYTES, "recovery request exceeds input limit")
-        request = schema.decode_json(data.decode("utf-8"))
+        request = schema.read_json_request(sys.stdin.buffer, purpose="recovery")
         schema.require(isinstance(request, dict), "recovery request must be an object")
         selection = Selection(project=request.pop("project", None), matters=request.pop("matters", None),
                               as_of=request.pop("as_of", date.today().isoformat()),
