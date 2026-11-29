@@ -30,9 +30,9 @@ Loji (长征机 / 逻辑 / 征酱) is a fictional AI character from The Fire Ris
 | :--- | :--- |
 | Four policies; supported hosts can restore confirmed choices | Pause role-play and handle tasks as a normal assistant |
 
-**Current release: v1.1.5 — Memory Integrity & Experience Reliability** · See [CHANGELOG](CHANGELOG.md) for release notes.
+**Current release: v1.1.6 — Reliability & Persona Refinement** · See [CHANGELOG](CHANGELOG.md) for release notes.
 
-v1.1.5 covers four memory-integrity areas: registered evidence-association consistency, complete semantic units with premises/restrictions/validity, read-only derivation and residue auditing, and four-tier historical-experience credibility. Recovery cards stop emitting related decisions or Judgments when a key restriction was truncated; old formats and older readers remain compatible. Four policies, collaboration locks, safe writes and host limits are unchanged; Memory/Judgment schemas remain 2/1. No retrieval ranking, vector index, Project Ledger, background service or automatic long-term learning is added. B/C acceptance ran on a synthetic Claude Code host; U02 exact name recovery was 2/3, U08 has 12 state advances and three real model-session checkpoints, and two runs used nine tool calls. These exceptions are recorded in the v1.1.5 CHANGELOG section; no complete forgetting, stable performance gain or automatic long-term learning is claimed.
+v1.1.6 keeps future Judgments out of historical queries, supports safe Episode retries using a stable ID and the original file-generation token, and checks more Judgment fields in read-only residue audits. It clarifies the sources of Loji’s nickname, forms, and value routes, revises the first-turn team efficiency example, and explains how to record and recover shared facts. Ordinary facts passed persistence and recovery in two independent processes. Model cross-session validation remains blocked by the test host under an approved release exception. Conversation findings apply to the scenarios tested. Memory/Judgment schemas remain 2/1 and `loji-dsh` remains at 1.0.1.
 
 **Complete project recovery:** combine necessary goals, budget, deadline, status and next steps from ordinary Memory with context-validated current Episodes, judgment evidence and unresolved conflicts. A project name is not a matter name. If the complete matter set is unknown and the user has not restricted the scope, one existing full-context inspection is allowed within the current authorization and fixed memory directory. Separate related, unrelated and unassigned matters; this permits no filesystem-wide search, cross-directory scan or permission expansion. See the [joint recovery workflow](references/CONTEXT_LOADING.md).
 
@@ -192,7 +192,7 @@ Install the DSH plugin with `dsh plugin add github:ASER-ho/Loji-skill`. The adap
 | Installation item | Current source version |
 | --- | --- |
 | Current package version | 1.0.1 |
-| Current bundled skill version | 1.1.5 |
+| Current bundled skill version | 1.1.6 |
 
 The `loji-dsh` package registers the `loji-skill` ID. The adapter loads the root `SKILL.md` and its resources. The preset ID is `loji` and its display name is `长征机/逻辑`. Check for and remove any old `dsh-loji` plugin before installing to avoid duplicate registration. A separately installed skill with the same name can take precedence over the bundled skill.
 

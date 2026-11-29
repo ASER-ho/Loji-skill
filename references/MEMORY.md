@@ -182,6 +182,8 @@ memory_policy 仅 auto/explicit/read_only/off；confirmed 必须为布尔值。�
 
 普通闲聊、一次性问题和未经确认的猜测**不触发**持久写入。
 
+共同确认的事实可按保留期限写到普通 `memory.md`，例如把用户明确要求保留的项目签收记录写入「用户明确要求记住」。通过已授权的 `read-memory` 跨会话恢复。与真实、既存判断直接关联的决策、结果或纠正按 [Episode 指南](EPISODIC_MEMORY.md) 记录。单独的共同事实无需建立 Judgment。
+
 每次写入后简短告知："已更新本地记忆：……"（一句话概括）。未写入时如实说明原因（"未写入""写入失败""存在冲突"等）。
 
 ## 8. 记忆结构
@@ -246,7 +248,7 @@ memory_policy 仅 auto/explicit/read_only/off；confirmed 必须为布尔值。�
 
 ## 13. 格式版本检查
 
-- v1.1.5 支持的 Memory schema 版本：1、2。schema 1 仍可按原规则读取；schema 2 启用共同经历和领域协作校准。
+- v1.1.6 支持的 Memory schema 版本：1、2。schema 1 仍可按原规则读取；schema 2 启用共同经历和领域协作校准。
 - 只比较 schema_version 与支持列表；`skill_version` 是产品版本，不参与 schema 兼容判断。
 - 本版本不执行自动 schema 迁移；不得自动迁移、不得覆盖真实 `memory.md`。有用户针对本次操作的明确授权时才能使用迁移命令。
 - 缺失或不支持的 schema：明确停止读写。检查格式仅报告版本。

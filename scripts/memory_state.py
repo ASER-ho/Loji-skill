@@ -285,6 +285,9 @@ def main(argv=None):
     parser.add_argument("--host-consent")
     parser.add_argument("--policy", choices=sorted(POLICIES))
     parser.add_argument("--expected-digest", help="previously observed state or body SHA-256; absent for a new state")
+    parser.add_argument("--with-episode-write-token", action="store_true",
+                        help="read-memory only: include the current generation for a retryable Episode add")
+    parser.add_argument("--episode-write-token", help="original Memory generation for a retryable Episode add")
     parser.add_argument("--operation", choices=("add", "transition", "forget", "outcome", "forget-domain"))
     parser.add_argument("--data", help="JSON payload for the existing Episode operation")
     parser.add_argument("--domain")
@@ -295,6 +298,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.expected_digest is not None and args.action not in ("set", "reset", "mutate"):
         parser.error("--expected-digest applies to set, reset or mutate")
+    if args.with_episode_write_token and args.action != "read-memory":
+        parser.error("--with-episode-write-token applies to read-memory")
+    if args.episode_write_token is not None and (args.action, args.operation) != ("mutate", "add"):
+        parser.error("--episode-write-token applies to mutate --operation add")
     if args.action != "context" and args.matters is not None:
         parser.error("--matters is only supported for context")
     if args.action != "migrate" and (args.dry_run or args.migration_target is not None):
@@ -318,7 +325,10 @@ def main(argv=None):
             result = state.context(domain=args.domain, as_of=args.as_of,
                                    matters=matters)
         elif args.action == "read-memory":
-            result = {"text": state.read_memory().text}
+            snapshot = state.read_memory()
+            result = {"text": snapshot.text}
+            if args.with_episode_write_token:
+                result["episode_write_token"] = em.episode_write_token(snapshot.version)
         elif args.action == "judgments":
             result = {"judgments": [vars(j) for j in state.load_judgments()[0].judgments]}
         elif args.action == "migrate":
@@ -327,8 +337,8 @@ def main(argv=None):
             result = vars(migrated)
         else:
             result = state.mutate(args.operation, schema.decode_json(args.data if args.data is not None else "null"),
-                                  user_requested=args.user_requested,
-                                  eligible_and_private=args.eligible_and_private, expected_digest=args.expected_digest)
+                                  user_requested=args.user_requested, eligible_and_private=args.eligible_and_private,
+                                  expected_digest=args.expected_digest, write_token=args.episode_write_token)
         print(json.dumps(result, ensure_ascii=True, default=str))
         return 0
     except (StateError, OSError, io.MemoryIOError, jl.JudgmentLedgerError, ValueError) as exc:

@@ -41,6 +41,9 @@ L120-01～04。Memory schema 2 保留原有七节，只新增两个机器可读�
 
 普通闲聊、一次性问答、临时偏好、未验证猜测均不写成 Episode。先判断候选资格，再核对隐私与本次写权限。拒绝敏感信息、要求遗忘的内容、命令和原始会话全文；只保存最少必要的事实摘要。分类本身不授权写入。
 
+- **只有共同事实**：用户说「记住，虚构青禾项目的 KITE-27 样件在 6 月 3 日签收」。确认本轮有写权后，在 `memory.md` 的「用户明确要求记住」写入项目、样件和签收日期。这是普通 Memory。下一会话重新取得读权后用 `read-memory` 按项目核对；保存和恢复均无需新增 Judgment。
+- **有既存判断关联的核查结果**：同项目此前已有经授权可读的判断 `J-SYN-002`，建议先做双层密封测试再发运。测试报告 `SYN-R21` 确认样件通过双层密封测试，且此结果用于检验该判断。在写权限、隐私及证据都通过后用 `add` 写入 `actual_outcome`，以 `related_judgments: ["J-SYN-002"]` 关联、`outcome: "SYN-R21"` 记录依据。后续用 `context` 核对经历的相关性、生命周期及判断的有效状态。
+
 共同经历区块的 loji-episodes 围栏存严格 JSON 数组。必需字段是 id、date、kind、summary、related_judgments、outcome、relevance、retention、state、expires_on、replaces。id 写入时生成 E- 加 UUID，也可显式提供稳定 ID；date 和可空 expires_on 用 YYYY-MM-DD。related_judgments 至少有一个已经存在且授权可读的 J- ID，不复制完整判断。outcome 是可核查结果或其证据编号，未发生时为 null；实际结果类必须有 outcome。relevance 是稳定的相关事项名，同一未解决事项的记录使用相同的名称。retention 为 permanent 或 project；只有 project 可以设置失效日期。active 与 unresolved 合计最多 50 条，超出则拒绝，不能静默淘汰。若引用只有 superseded/retracted，Episode 仅作为历史保留。
 
 新记录为 active。纠正时 add 新记录并附 replaces 为旧 ID（旧记录同时标 corrected，存下更正关系），不重写旧摘要。经本次明确授权可 transition 为 archived、deprecated 或 unresolved；不存在自动恢复。forget 从当前文件移除记录且不写墓碑，不能重新使用删除前的包；安全写入产生的私有备份可能仍含旧内容，清除旧备份属于独立的显式隐私操作。
@@ -84,6 +87,8 @@ Python 接口为 `context(memory, ledger=None, *, policy, consent, domain=None, 
 
 生命周期规则保持不变：未来或过期记录不进入当前视图，同名有效未决冲突抑制该事项的 active 记录，archived/corrected/deprecated 不复活。仅引用 superseded/retracted 判断的经历不作当前事实；混合引用保留 historical_judgment_ids，但历史判断不进入 judgment_evidence；纠正视图仍隐藏 replaces。返回的判断依据仍只有 stance/basis，不新增 confidence、would_change_if 或 topic_key 视图。
 
+`--as-of` 当天和更早创建的判断才有资格进入引用或依据结果。Episode 和 Judgment 的生命周期按当前账本状态判断，日期筛选只限制可见记录和引用。
+
 `domain` 只选择协作校准模式，`relevance` 仍是稳定事项名，`topic_key` 仍是判断修订链键；三者没有项目 ID 或自动映射合同。事项集合由调用方明确提供，**不完整范围可能遗漏相关冲突**：只传 alpha 会遗漏单独名为 alpha-region 的未决事项，不能据此宣称所有相关事项均无冲突。共享的 Judgment 依据按现有引用整体返回，不按文本再切分。
 
 此事项筛选接口不新增自动项目识别、访问安全隔离、完整项目恢复或长期项目持久化机制，不新增项目账本、索引、摘要存储或缓存。输出字符缩短不代表已测得 Token、费用或业务成功率收益。L112-FINAL-GATE-01 已接受 H112-01～04 真实宿主验收；v1.1.2 已按 L112-RELEASE-01 正式发布。
@@ -91,6 +96,14 @@ Python 接口为 `context(memory, ledger=None, *, policy, consent, domain=None, 
 后续 LOJI-L130-DISCOVERY-01 已完成带限制的验证，整体为部分验收（PARTIAL_ACCEPT / VALIDATION_COMPLETED_WITH_LIMITATIONS）：A1、A2、A4 PASS，A3 PARTIAL。原始 A3 恢复了要求的事实，但未自主使用事项筛选；指定完整事项集合的对照 PASS 不提升原始 A3 分数。历史报告中的外围准备隔离偏离同样保留，不能把整体结论改成全部通过。结果没有证明必须新增 Project Ledger，也没有证明大规模无关经历下的恢复成本、自动项目识别或多事项冲突自动发现已通过；不据此启动新功能开发。
 
 同一入口接受 add / transition / forget / outcome / forget-domain；数据通过 UTF-8 JSON stdin 提供。add 输入上面的字段（state 不传，id 与 expires_on 可省略）；transition 输入 id/state；forget 输入 id；forget-domain 输入 domain；outcome 输入 domain/id/evidence/completed/disputed/hit。对 add 和 outcome，宿主确认内容可记、已核对依据且通过隐私检查后才传 --eligible-and-private。explicit 下每项写入、以及任何模式下维护类操作，均须确认这次用户指令才传 --user-requested。没有独立授权、ledger 不可读、引用无效或写冲突时停止并如实报告。
+
+### 带稳定 ID 的安全重试
+
+1. 通过 `memory_state.py read-memory --with-episode-write-token` 在当前授权范围内读取正文和 `episode_write_token`。Python 宿主可用 `episodic_memory.episode_write_token(state.read_memory().version)`。
+2. 为本次新增或纠正选择唯一的稳定 `id`。首次调用 `memory_state.py mutate --operation add` 或底层 `episodic_memory.py add` 时传入 `--episode-write-token`（Python 参数 `write_token`）。写入仍需本次授权和资格检查。宿主应让原始 token、ID 与 JSON 内容一起随未完成请求保留，并原样重试。JSON 对象的键顺序不影响比较；省略 `expires_on` 或 `replaces` 与传入 `null` 等效。
+3. ID 和内容相同且记录仍为 `active`、未过期时，返回 `no_op` 与原 ID，只确认先前已写入，不再次写盘或改变纠正关系。同 ID 内容不同、记录已退出 `active` 或过期，或者记录不存在且原始文件版本已改变时，报告冲突。即使遗忘后正文恰好回到原字节，原 token 仍会失效。不要给旧请求换发 token；重新核对记录和用户意图后才开始新操作。若同时传入 `--expected-digest`，其既有版本检查仍优先执行。
+
+省略 token 的旧入口仍适用于一次性新增。宿主应在首次提交前选择安全重试模式，因为事后无法为旧请求补齐原始文件版本。
 
 ### 事项选择规则（v1.1.4）
 
@@ -129,6 +142,8 @@ python scripts/memory_impact.py --memory-dir PATH --accept-saved --state-read --
 ```
 
 请求指定 `kind: "episode"`、精确记录 ID，必要时提供经批准的 `literal`，`purpose` 为 `impact` 或 `residue`。报告分开给出当前记录、归档副本、Judgment、Calibration 和宿主逐文件核准的备份中的命中；显式引用、确定派生、可能相关与无法确认分别标记。
+
+Judgment 正文字面匹配报告行号及字段名，改判条件另附从 1 起的条目序号。主题、主题键、用户立场及改判条件中的文字重合标为可能相关。
 
 - `forget` 只从当前文件移除记录且不写墓碑；归档副本和安全写入备份可能仍含旧内容，是否清理属于独立的显式隐私操作。
 - 只失效受影响的判断边；独立有效的依据继续参与。审计不修改任何文件，也不代替删除授权。
