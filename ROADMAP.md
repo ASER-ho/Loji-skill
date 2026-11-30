@@ -1,21 +1,23 @@
 # Loji-skill Roadmap
 
-This file is the repository-local contract for the current source version. It is
+This file is the repository-local contract for the current release. It is
 written to be readable without access to any maintainer-only workspace.
 
-## Current release candidate: v1.1.7
+## Current release: v1.1.7
 
-**Status:** Integration candidate pending final review and release authorization.
-**Authorization:** L117-DEV-01 / L117-INTEGRATION-01.
+**Status:** RELEASED / ENGINEERING_ACCEPTED_WITH_APPROVED_EXCEPTIONS.
+**Authorization:** L117-DEV-01 / L117-RELEASE-01.
+**Accepted integration commit:** `835881df3da668045f641c8fa888582c65975ed7`.
 
 - First stage `ec75e5b5820d2267b1142e3356a98035c165b481` covers AUD-20, AUD-11 and AUD-13–17.
 - Second stage `eb2069710f95b0b934ad27a0c0503a93838d705a` adds multi-source recovery, exact approval-node restatement, conversation evidence and scoped Judgment outcome recording.
-- AUD-08 and AUD-10 remain `ENV_BLOCKED`. AUD-07 retains the existing example after four comparisons showed no consistent advantage. Release scope remains pending.
+- AUD-04 verified the approval-node restatement in 3/3 trials after production recovery. The historical v1.1.5 result remains 2/3.
+- AUD-08 and AUD-10 remain `ENV_BLOCKED` pending compatible host environments. The AUD-07 optimization cycle is closed. Its four comparisons showed no consistent advantage, and broader experience stays under observation.
 
 Memory/Judgment schemas are 2/1 and `loji-dsh` is at 1.0.1.
 See [CHANGELOG.md](CHANGELOG.md) for evidence limits.
 
-## Latest public release: v1.1.6
+## Previous release: v1.1.6
 
 **Theme:** Reliability & Persona Refinement.
 
