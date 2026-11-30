@@ -253,6 +253,12 @@ class MemoryState:
         with self.access() as auth:
             return jl.load_ledger(self.folder / "JUDGMENTS.md", **auth.body_args())
 
+    def record_judgment_outcome(self, judgment_id, outcome, *, expected, lesson=None, user_requested=False):
+        with self.access(write=True, user_requested=user_requested) as auth:
+            return jl.record_outcome(self.folder / "JUDGMENTS.md", judgment_id, outcome, lesson=lesson,
+                                     expected=expected, user_requested_write=user_requested,
+                                     timeout=self.timeout, **auth.body_args())
+
     def mutate(self, action, data, *, user_requested=False, eligible_and_private=False, **options):
         with self.access(write=True, user_requested=user_requested) as auth:
             return em.mutate(self.folder / "memory.md", self.folder / "JUDGMENTS.md",

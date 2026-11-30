@@ -282,9 +282,24 @@ def _probe(state, root, index, key, budget):
     return status, data, None if status == "valid" else "file_" + status
 
 
-def _card(view, limit, statuses, resolve_fact=None):
+def _card(view, limit, statuses, resolve_refs=None, *, may_resolve=None):
     result = _Card(limit)
     missing_restrictions = set()
+
+    def add(field, item, source, refs):
+        pending = (resolve_refs is not None and any(key not in statuses for key in refs)
+                   and (may_resolve is None or may_resolve(item)))
+        if refs:
+            # Reserve the longer boolean before taking any lookup budget.
+            item["requires_recheck"] = not pending and any(statuses.get(key) != "valid" for key in refs)
+        if not result.add(field, item, source):
+            return False
+        if pending:
+            resolve_refs(refs)
+            if any(statuses.get(key) != "valid" for key in refs):
+                item["requires_recheck"] = True
+                result.size -= len(b"false") - len(b"true")
+        return True
 
     facts = _eligible_facts(view)
     for field in PRIORITY:
@@ -299,17 +314,8 @@ def _card(view, limit, statuses, resolve_fact=None):
                 if "summary_source_id" in row:
                     item["summary_source_id"] = row["summary_source_id"]
                 refs = evidence.references(row["text"])
-                pending = resolve_fact is not None and any(key not in statuses for key in refs)
-                if refs:
-                    # Reserve the longer boolean until the row is admitted.
-                    item["requires_recheck"] = not pending and any(statuses.get(key) != "valid" for key in refs)
-                if result.add(field, item, f"memory:{row['id']}"):
-                    if pending:
-                        resolve_fact(refs)
-                        if any(statuses.get(key) != "valid" for key in refs):
-                            item["requires_recheck"] = True
-                            result.size -= len(b"false") - len(b"true")
-                elif field in ("hard_constraints", "unresolved_conflicts"):
+                if not add(field, item, f"memory:{row['id']}", refs) and field in (
+                        "hard_constraints", "unresolved_conflicts"):
                     missing_restrictions.add(matter)
         if field == "unresolved_conflicts":
             for matter in view.unresolved:
@@ -323,10 +329,9 @@ def _card(view, limit, statuses, resolve_fact=None):
                     continue
                 ids = _episode_refs(row) + [source for key in row["related_judgments"]
                                            for source in _judgment_refs(view.judgments[key])]
-                result.add(field, {"id": row["id"], "text": row["summary"],
-                                   "matter_id": row["relevance"],
-                                   "requires_recheck": any(statuses.get(key) != "valid" for key in ids)},
-                           f"episode:{row['id']}")
+                add(field, {"id": row["id"], "text": row["summary"],
+                            "matter_id": row["relevance"], "requires_recheck": False},
+                    f"episode:{row['id']}", ids)
     if not missing_restrictions:
         for row in view.judgments.values():
             ids = _judgment_refs(row)
@@ -392,26 +397,32 @@ def lookup(state, selection, source_id, *, byte_budget, lookup_budget, project_r
         with state.access(readonly_lock=True) as auth:
             index = _identity_map(identities)
             view = _snapshot(state, auth, selection, budget)
-            probe_result = None
+            probes = {}
 
-            def probe():
-                nonlocal probe_result
-                if probe_result is None:
-                    probe_result = _probe(state, project_root, index, source_id, budget)
-                return probe_result
+            def probe(key):
+                if key not in probes:
+                    probes[key] = _probe(state, project_root, index, key, budget)
+                return probes[key]
 
             if accept_summary:
-                statuses = {source_id: probe()[0]} if source_id in index else {}
-                card = _card(view, byte_budget, statuses)
+                statuses = {source_id: probe(source_id)[0]} if source_id in index else {}
                 non_file_source = source_id not in index and source_id not in _linked_sources(view)
+
+                def matches(item):
+                    return ((non_file_source and item.get("summary_source_id") == source_id)
+                            or (statuses.get(source_id) == "valid"
+                                and source_id in evidence.references(item.get("text", ""))))
+
+                def resolve_refs(refs):
+                    for key in refs:
+                        if key not in statuses:
+                            statuses[key] = probe(key)[0]
+
+                card = _card(view, byte_budget, statuses, resolve_refs, may_resolve=matches)
                 for field in PRIORITY:
                     for item in card[field]:
-                        if item.get("requires_recheck"):
-                            continue
-                        text = item.get("text", "")
-                        if (non_file_source and item.get("summary_source_id") == source_id or
-                                statuses.get(source_id) == "valid" and source_id in evidence.references(text)):
-                            answer = {"status": "found", "level": "card", "content": text}
+                        if not item.get("requires_recheck") and matches(item):
+                            answer = {"status": "found", "level": "card", "content": item["text"]}
                             if len(encode(answer)) <= byte_budget:
                                 return answer
             # Advance only across these exact, already-authorized references.
@@ -423,7 +434,7 @@ def lookup(state, selection, source_id, *, byte_budget, lookup_budget, project_r
                 level = "matter_record"
             else:
                 level = "project_record"
-            _, data, reason = probe()
+            _, data, reason = probe(source_id)
             if data is None:
                 return {"status": INSUFFICIENT, "reason": reason}
             try:

@@ -355,6 +355,58 @@ class RecoveryContextTests(unittest.TestCase):
         self.write_memory()
         self.assertEqual(self.lookup("note:summary", accept_summary=True)["status"], "evidence_insufficient")
 
+    def test_lookup_verifies_only_matched_summary_dependencies_and_shares_budget(self):
+        self.case["episodes"] = []
+        summary = "合成双源结论 [source_id:artifact:matter] [source_id:artifact:project] [source_id:artifact:matter]"
+        self.records = [
+            fact("other", "active_goal", "不相关摘要 [source_id:artifact:judgment]"),
+            fact("both", "confirmed_decisions", summary, matter_id="lantern-lab", summary_source_id="note:both"),
+        ]
+        self.write_memory()
+        for source in ("artifact:matter", "note:both"):
+            with self.subTest(source=source), patch.object(evidence, "verify", wraps=evidence.verify) as verify:
+                result = self.lookup(source, accept_summary=True)
+                self.assertEqual(result, {"status": "found", "level": "card", "content": summary})
+                self.assertEqual([call.args[1].source_id for call in verify.call_args_list],
+                                 ["artifact:matter", "artifact:project"])
+        fallback = {"status": "found", "level": "matter_record", "content": "matter original"}
+        self.assertEqual(self.lookup("artifact:matter", accept_summary=True, lookup_budget=2), fallback)
+        self.assertEqual(self.lookup("note:both", accept_summary=True, lookup_budget=2)["status"],
+                         recovery.INSUFFICIENT)
+        with patch.object(evidence, "verify", wraps=evidence.verify) as verify:
+            result = self.lookup("artifact:matter", accept_summary=True, byte_budget=recovery.MIN_BYTE_BUDGET)
+            self.assertEqual(result, fallback)
+            self.assertEqual([call.args[1].source_id for call in verify.call_args_list], ["artifact:matter"])
+        registered = [identity for identity in self.identities if identity.source_id != "artifact:project"]
+        self.assertEqual(self.lookup("artifact:matter", accept_summary=True, identities=registered), fallback)
+        read_evidence = evidence._read_project_file
+
+        def block_dependency(root, path, **options):
+            if path == "project.txt":
+                raise PermissionError("synthetic denial")
+            return read_evidence(root, path, **options)
+
+        with patch.object(evidence, "_read_project_file", side_effect=block_dependency):
+            self.assertEqual(self.lookup("artifact:matter", accept_summary=True), fallback)
+        (self.project / "project.txt").write_text("synthetic changed source", encoding="utf-8")
+        self.assertEqual(self.lookup("artifact:matter", accept_summary=True), fallback)
+        self.assertEqual(self.lookup("artifact:project", accept_summary=True),
+                         {"status": recovery.INSUFFICIENT, "reason": "file_stale"})
+        self.state.configure("off", user_confirmed=True)
+        with patch.object(evidence, "verify", side_effect=AssertionError("evidence read without authorization")):
+            self.assertEqual(self.lookup("artifact:matter", accept_summary=True),
+                             {"status": recovery.INSUFFICIENT, "reason": "authorization"})
+
+    def test_lookup_episode_summary_includes_judgment_dependencies(self):
+        item = next(row for row in self.case["episodes"] if row["id"] == "E-LAMP")
+        judgment = next(row for row in self.case["judgments"] if row["id"] in item["related_judgments"])
+        judgment["basis"] = ["直接证据：合成 [source_id:artifact:judgment]"]
+        self.write_memory()
+        result = self.lookup("artifact:matter", accept_summary=True, lookup_budget=4)
+        self.assertEqual(result, {"status": "found", "level": "card", "content": item["summary"]})
+        result = self.lookup("artifact:matter", accept_summary=True, lookup_budget=3)
+        self.assertEqual(result["level"], "matter_record")
+
     def test_change_requires_reevaluation_and_late_lookup_returns_no_content(self):
         path = self.project / "judgment.txt"
         path.write_text("changed and unverified", encoding="utf-8")

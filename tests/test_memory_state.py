@@ -273,6 +273,93 @@ class MemoryStateTests(unittest.TestCase):
         self.assertTrue(state["can_read"])
         self.assertFalse(state["can_write"])
 
+    def test_record_judgment_outcome_preserves_chain_bom_and_original_fields(self):
+        self.choose("explicit")
+        path = self.folder / "JUDGMENTS.md"
+        original = b"\xef\xbb\xbf" + path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+        path.write_bytes(original)
+        document, version = self.state.load_judgments()
+        previous = next(row for row in document.judgments if row.status == "superseded")
+        self.assertTrue(any(row.supersedes == previous.id for row in document.judgments))
+        memory = (self.folder / "memory.md").read_bytes()
+        result = self.state.record_judgment_outcome(previous.id, "可核查产物：合成回执 01",
+                                                    expected=version, user_requested=True)
+        self.assertEqual(result.backup_path.read_bytes(), original)
+        body = path.read_bytes()
+        self.assertTrue(body.startswith(b"\xef\xbb\xbf"))
+        self.assertNotIn(b"\n", body.replace(b"\r\n", b""))
+        reread, current = self.state.load_judgments()
+        self.assertEqual(result.version, current)
+        for old, new in zip(document.judgments, reread.judgments, strict=True):
+            self.assertEqual(new, replace(old, outcome="可核查产物：合成回执 01") if old == previous else old)
+        self.assertEqual((self.folder / "memory.md").read_bytes(), memory)
+        with self.assertRaises(io.MemoryConflictError):
+            self.state.record_judgment_outcome(previous.id, "可核查产物：合成回执 01",
+                                               expected=version, user_requested=True)
+        self.assertIsNone(self.state.record_judgment_outcome(previous.id, "可核查产物：合成回执 01",
+                                                              expected=current, user_requested=True))
+        self.assertEqual(path.read_bytes(), body)
+        self.assertEqual(len(list(self.folder.glob("JUDGMENTS.md.bak.*"))), 1)
+        self.state.record_judgment_outcome(previous.id, "可核查产物：合成回执 01", lesson="合成教训",
+                                           expected=current, user_requested=True)
+        with_lesson, current = self.state.load_judgments()
+        row = next(row for row in with_lesson.judgments if row.id == previous.id)
+        self.assertEqual(row, replace(previous, outcome="可核查产物：合成回执 01", lesson="合成教训"))
+        unchanged = path.read_bytes()
+        for outcome, lesson in (("冲突结果", None), ("可核查产物：合成回执 01", "冲突教训")):
+            with self.subTest(outcome=outcome, lesson=lesson), self.assertRaises(io.MemoryConflictError):
+                self.state.record_judgment_outcome(previous.id, outcome, lesson=lesson,
+                                                   expected=current, user_requested=True)
+        self.assertEqual(path.read_bytes(), unchanged)
+        self.assertEqual(len(list(self.folder.glob("JUDGMENTS.md.bak.*"))), 2)
+
+    def test_judgment_outcome_denies_without_current_authorization_and_preserves_failed_write(self):
+        self.choose("auto")
+        document, version = self.state.load_judgments()
+        row = next(row for row in document.judgments if row.outcome is None)
+        before = self.body_snapshot()
+        with patch.object(io, "read", side_effect=AssertionError("ledger read without write request")):
+            with self.assertRaises(ms.jl.JudgmentAccessError):
+                self.state.record_judgment_outcome(row.id, "合成结果", expected=version)
+            self.choose("read_only")
+            with self.assertRaises(ms.AccessError):
+                self.state.record_judgment_outcome(row.id, "合成结果", expected=version, user_requested=True)
+        self.choose("explicit")
+        with self.assertRaises(io.MemoryVersionRequiredError):
+            self.state.record_judgment_outcome(row.id, "合成结果", expected=None, user_requested=True)
+        with self.assertRaises(ms.jl.JudgmentValidationError):
+            self.state.record_judgment_outcome(row.id, " ", expected=version, user_requested=True)
+        with patch.object(io, "backup", side_effect=io.MemoryBackupError("synthetic backup failure")):
+            with self.assertRaises(io.MemoryBackupError):
+                self.state.record_judgment_outcome(row.id, "合成结果", expected=version, user_requested=True)
+        self.assertEqual(self.body_snapshot(), before)
+        self.assertEqual(list(self.folder.glob("JUDGMENTS.md.bak.*")), [])
+
+    def test_concurrent_judgment_outcomes_from_one_version_allow_only_one_write(self):
+        self.choose("explicit")
+        document, version = self.state.load_judgments()
+        target = next(row for row in document.judgments if row.outcome is None)
+        source = (
+            "import sys; from scripts import memory_state as ms, memory_io as io; "
+            "state = ms.MemoryState(sys.argv[1], ms.Host(True, True, True, True, True)); "
+            f"version = io.{version!r}; "
+            "\ntry: state.record_judgment_outcome(sys.argv[2], sys.argv[3], expected=version, user_requested=True)"
+            "\nexcept io.MemoryConflictError: sys.exit(40)"
+        )
+        command = [sys.executable, "-B", "-c", source, str(self.folder), target.id]
+        outcomes = ("synthetic outcome one", "synthetic outcome two")
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            pending = [pool.submit(subprocess.run, [*command, output], cwd=ROOT,
+                                   capture_output=True, timeout=15) for output in outcomes]
+            results = [task.result() for task in pending]
+        self.assertCountEqual([result.returncode for result in results], [0, 40],
+                              [result.stderr for result in results])
+        winner = next(output for output, result in zip(outcomes, results, strict=True) if result.returncode == 0)
+        updated, _ = self.state.load_judgments()
+        self.assertEqual(next(row for row in updated.judgments if row.id == target.id),
+                         replace(target, outcome=winner))
+        self.assertEqual(len(list(self.folder.glob("JUDGMENTS.md.bak.*"))), 1)
+
     def test_retryable_episode_cli_reauthorizes_after_concurrent_replays(self):
         self.choose("explicit")
         args = [sys.executable, "-B", str(ROOT / "scripts/memory_state.py")]

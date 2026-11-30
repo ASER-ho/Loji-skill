@@ -649,6 +649,11 @@ def _line_ending(text: str, start: int = 0) -> str:
     return "\r\n" if first_lf > start and text[first_lf - 1] == "\r" else "\n"
 
 
+def _replace_block(text: str, block: BlockSpan, judgment: Judgment) -> str:
+    rendered = render_judgment(judgment).replace("\n", _line_ending(text, block.start))
+    return text[:block.start] + rendered + text[block.end:]
+
+
 def _append_block(text: str, judgment: Judgment) -> str:
     newline = _line_ending(text)
     if text.endswith(newline * 2):
@@ -812,11 +817,7 @@ def revise_judgment(
     block = next(
         block for block in document.blocks if block.judgment.id == previous.id
     )
-    new_text = (
-        document.text[: block.start]
-        + render_judgment(updated_previous).replace("\n", _line_ending(document.text, block.start))
-        + document.text[block.end :]
-    )
+    new_text = _replace_block(document.text, block, updated_previous)
     new_text = _append_block(new_text, successor)
 
     write_result = memory_io.atomic_write(
@@ -830,3 +831,43 @@ def revise_judgment(
         previous=updated_previous,
         successor=successor,
     )
+
+
+def record_outcome(
+    path: Path | str,
+    judgment_id: str,
+    outcome: str,
+    *,
+    lesson: str | None = None,
+    policy: Any,
+    consent: Any,
+    user_requested_write: bool = False,
+    expected: memory_io.MemoryVersion,
+    timeout: float = memory_io.DEFAULT_TIMEOUT,
+) -> memory_io.AtomicWriteResult | None:
+    """Fill missing outcome fields with already verified evidence. None means no change."""
+    if user_requested_write is not True:
+        raise JudgmentAccessError("recording a Judgment outcome requires a specific user request")
+    decision = resolve_access(policy, consent, user_requested_write=True)
+    if not decision.can_write:
+        raise JudgmentAccessError(decision.reason)
+    if not isinstance(expected, memory_io.MemoryVersion):
+        raise memory_io.MemoryVersionRequiredError("expected Judgment ledger version is required")
+    if not _nonempty(outcome) or (lesson is not None and not _nonempty(lesson)):
+        raise JudgmentValidationError("outcome and supplied lesson must be non-empty strings")
+
+    document, version = load_ledger(path, policy=policy, consent=consent)
+    memory_io._check_expected(version, expected)
+    block = next((block for block in document.blocks if block.judgment.id == judgment_id), None)
+    if block is None:
+        raise JudgmentValidationError("judgment not found")
+    previous = block.judgment
+    if previous.outcome is not None and previous.outcome != outcome:
+        raise memory_io.MemoryConflictError("Judgment already has a different outcome")
+    if lesson is not None and previous.lesson is not None and previous.lesson != lesson:
+        raise memory_io.MemoryConflictError("Judgment already has a different lesson")
+
+    updated = replace(previous, outcome=outcome, lesson=previous.lesson if lesson is None else lesson)
+    if updated == previous:
+        return None
+    return memory_io.atomic_write(path, _replace_block(document.text, block, updated), version, timeout=timeout)
