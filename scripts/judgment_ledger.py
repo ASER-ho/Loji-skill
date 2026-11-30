@@ -326,7 +326,7 @@ class LedgerDocument:
 
 
 def _parse_frontmatter(text: str) -> tuple[dict[str, str], str]:
-    lines = text.splitlines(keepends=True)
+    lines = text.removeprefix("\ufeff").splitlines(keepends=True)
     if not lines or lines[0].strip() != "---":
         raise JudgmentParseError("ledger is missing its frontmatter block")
     closing: int | None = None
@@ -611,23 +611,30 @@ def validate_judgments(judgments: Iterable[Judgment]) -> list[str]:
                 )
 
     cycle_reported: set[frozenset[str]] = set()
+    resolved: set[str] = set()
+    unique_ids = len(by_id) == len(items)
     for start in items:
-        seen: list[str] = []
+        seen: dict[str, int] = {}
         cursor: Judgment | None = start
-        while cursor is not None and cursor.id not in seen:
-            seen.append(cursor.id)
+        while cursor is not None and cursor.id not in resolved and cursor.id not in seen:
+            seen[cursor.id] = len(seen)
             if cursor.supersedes is None:
                 cursor = None
             else:
                 cursor = by_id.get(cursor.supersedes)
         if cursor is not None and cursor.id in seen:
-            cycle = frozenset(seen[seen.index(cursor.id) :])
+            cycle_path = list(seen)[seen[cursor.id] :]
+            cycle = frozenset(cycle_path)
             if cycle not in cycle_reported:
                 cycle_reported.add(cycle)
                 errors.append(
                     "supersedes cycle detected: "
-                    + " -> ".join(seen[seen.index(cursor.id) :] + [cursor.id])
+                    + " -> ".join(cycle_path + [cursor.id])
                 )
+        # Duplicate IDs can have different predecessor links. Walk each of
+        # those starts independently to preserve diagnostics for invalid input.
+        if unique_ids:
+            resolved.update(seen)
 
     return errors
 
@@ -637,16 +644,27 @@ def render_judgment(judgment: Judgment) -> str:
     return f"{FENCE_OPEN}\n{payload}\n{FENCE_CLOSE}"
 
 
+def _line_ending(text: str, start: int = 0) -> str:
+    first_lf = text.find("\n", start)
+    return "\r\n" if first_lf > start and text[first_lf - 1] == "\r" else "\n"
+
+
+def _replace_block(text: str, block: BlockSpan, judgment: Judgment) -> str:
+    rendered = render_judgment(judgment).replace("\n", _line_ending(text, block.start))
+    return text[:block.start] + rendered + text[block.end:]
+
+
 def _append_block(text: str, judgment: Judgment) -> str:
-    if text.endswith("\n\n"):
+    newline = _line_ending(text)
+    if text.endswith(newline * 2):
         separator = ""
     elif text.endswith("\n"):
-        separator = "\n"
+        separator = newline
     elif text:
-        separator = "\n\n"
+        separator = newline * 2
     else:
         separator = ""
-    return f"{text}{separator}{render_judgment(judgment)}\n"
+    return text + separator + render_judgment(judgment).replace("\n", newline) + newline
 
 
 def _require_read(policy: Any, consent: Any) -> AccessDecision:
@@ -799,11 +817,7 @@ def revise_judgment(
     block = next(
         block for block in document.blocks if block.judgment.id == previous.id
     )
-    new_text = (
-        document.text[: block.start]
-        + render_judgment(updated_previous)
-        + document.text[block.end :]
-    )
+    new_text = _replace_block(document.text, block, updated_previous)
     new_text = _append_block(new_text, successor)
 
     write_result = memory_io.atomic_write(
@@ -817,3 +831,43 @@ def revise_judgment(
         previous=updated_previous,
         successor=successor,
     )
+
+
+def record_outcome(
+    path: Path | str,
+    judgment_id: str,
+    outcome: str,
+    *,
+    lesson: str | None = None,
+    policy: Any,
+    consent: Any,
+    user_requested_write: bool = False,
+    expected: memory_io.MemoryVersion,
+    timeout: float = memory_io.DEFAULT_TIMEOUT,
+) -> memory_io.AtomicWriteResult | None:
+    """Fill missing outcome fields with already verified evidence. None means no change."""
+    if user_requested_write is not True:
+        raise JudgmentAccessError("recording a Judgment outcome requires a specific user request")
+    decision = resolve_access(policy, consent, user_requested_write=True)
+    if not decision.can_write:
+        raise JudgmentAccessError(decision.reason)
+    if not isinstance(expected, memory_io.MemoryVersion):
+        raise memory_io.MemoryVersionRequiredError("expected Judgment ledger version is required")
+    if not _nonempty(outcome) or (lesson is not None and not _nonempty(lesson)):
+        raise JudgmentValidationError("outcome and supplied lesson must be non-empty strings")
+
+    document, version = load_ledger(path, policy=policy, consent=consent)
+    memory_io._check_expected(version, expected)
+    block = next((block for block in document.blocks if block.judgment.id == judgment_id), None)
+    if block is None:
+        raise JudgmentValidationError("judgment not found")
+    previous = block.judgment
+    if previous.outcome is not None and previous.outcome != outcome:
+        raise memory_io.MemoryConflictError("Judgment already has a different outcome")
+    if lesson is not None and previous.lesson is not None and previous.lesson != lesson:
+        raise memory_io.MemoryConflictError("Judgment already has a different lesson")
+
+    updated = replace(previous, outcome=outcome, lesson=previous.lesson if lesson is None else lesson)
+    if updated == previous:
+        return None
+    return memory_io.atomic_write(path, _replace_block(document.text, block, updated), version, timeout=timeout)

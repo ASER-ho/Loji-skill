@@ -2,8 +2,7 @@
   "description": "Anonymous distinctiveness test for loji-skill. Remove all identity markers and mix with other agent types to see if loji can still be identified.",
   "version": "0.3.1",
   "method": {
-    "setup": "5 agents answer the same question. Remove all identity markers (names, TFR terms, quantum/node/satellite/13亿/零下273度). Randomize order. 3 independent reviewers judge which is loji.",
-    "pass_threshold": ">= 2/3 reviewers correctly identify loji"
+    "setup": "5 agents answer the same question. Remove all identity markers (names, TFR terms, quantum/node/satellite/13亿/零下273度). Randomize order. Independent reviewers each cast one vote per question."
   },
   "comparison_agents": [
     {
@@ -76,7 +75,8 @@
   "run_config": {
     "questions_per_run": 3,
     "reviewers": 3,
-    "pass_threshold": ">= 2/3 per question",
+    "minimum_correct_votes_per_question": 2,
+    "run_pass_rule": "all_questions_pass",
     "status": "待运行"
   }
 }

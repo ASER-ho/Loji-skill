@@ -77,7 +77,8 @@ def analyze(doc, *, as_of=None):
     today = as_of or date.today().isoformat()
     schema.require(schema.valid_date(today), "invalid as-of date")
     episodes = doc.episodes
-    disputed = {ep["relevance"] for ep in episodes if ep["state"] == "unresolved"}
+    disputed = {ep["relevance"] for ep in episodes
+                if ep["state"] == "unresolved" and episodic_memory.is_effective(ep, today)}
     chain_ids = {ep["replaces"] for ep in episodes if ep["replaces"] is not None}
     # Legacy sections are deliberately opaque. Any substantive legacy content
     # may protect an Episode without naming its ID; do not guess its scope.
@@ -86,8 +87,7 @@ def analyze(doc, *, as_of=None):
 
     def protected(ep):
         return (_protected(ep) or ep["id"] in chain_ids or ep["relevance"] in disputed
-                or uncertain_protection or ep["date"] > today
-                or (ep["expires_on"] is not None and ep["expires_on"] < today))
+                or uncertain_protection or not episodic_memory.is_effective(ep, today))
 
     exact = []
     for group in sorted(_group(episodes, _key), key=lambda g: _ids(g)):
@@ -143,9 +143,11 @@ def analyze(doc, *, as_of=None):
             "type": "unresolved_conflict",
             "relevance": relevance,
             "ids": _ids(group),
+            "current_ids": _ids([ep for ep in group if episodic_memory.is_effective(ep, today)]),
             "suppressed_active_ids": _ids([
                 ep for ep in episodes
-                if ep["relevance"] == relevance and ep["state"] == "active"
+                if relevance in disputed and ep["relevance"] == relevance and ep["state"] == "active"
+                and episodic_memory.is_effective(ep, today)
             ]),
             "action": "do_not_merge",
         })

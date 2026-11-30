@@ -1,11 +1,18 @@
 """L113: synthetic installation state and guarded production body operations."""
+import hashlib
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import replace
+from io import BytesIO, StringIO
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from l120_support import AS_OF, RECORDS, fresh_memory, ledger_text, episode, GROUPS, ROOT
@@ -266,6 +273,93 @@ class MemoryStateTests(unittest.TestCase):
         self.assertTrue(state["can_read"])
         self.assertFalse(state["can_write"])
 
+    def test_record_judgment_outcome_preserves_chain_bom_and_original_fields(self):
+        self.choose("explicit")
+        path = self.folder / "JUDGMENTS.md"
+        original = b"\xef\xbb\xbf" + path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+        path.write_bytes(original)
+        document, version = self.state.load_judgments()
+        previous = next(row for row in document.judgments if row.status == "superseded")
+        self.assertTrue(any(row.supersedes == previous.id for row in document.judgments))
+        memory = (self.folder / "memory.md").read_bytes()
+        result = self.state.record_judgment_outcome(previous.id, "可核查产物：合成回执 01",
+                                                    expected=version, user_requested=True)
+        self.assertEqual(result.backup_path.read_bytes(), original)
+        body = path.read_bytes()
+        self.assertTrue(body.startswith(b"\xef\xbb\xbf"))
+        self.assertNotIn(b"\n", body.replace(b"\r\n", b""))
+        reread, current = self.state.load_judgments()
+        self.assertEqual(result.version, current)
+        for old, new in zip(document.judgments, reread.judgments, strict=True):
+            self.assertEqual(new, replace(old, outcome="可核查产物：合成回执 01") if old == previous else old)
+        self.assertEqual((self.folder / "memory.md").read_bytes(), memory)
+        with self.assertRaises(io.MemoryConflictError):
+            self.state.record_judgment_outcome(previous.id, "可核查产物：合成回执 01",
+                                               expected=version, user_requested=True)
+        self.assertIsNone(self.state.record_judgment_outcome(previous.id, "可核查产物：合成回执 01",
+                                                              expected=current, user_requested=True))
+        self.assertEqual(path.read_bytes(), body)
+        self.assertEqual(len(list(self.folder.glob("JUDGMENTS.md.bak.*"))), 1)
+        self.state.record_judgment_outcome(previous.id, "可核查产物：合成回执 01", lesson="合成教训",
+                                           expected=current, user_requested=True)
+        with_lesson, current = self.state.load_judgments()
+        row = next(row for row in with_lesson.judgments if row.id == previous.id)
+        self.assertEqual(row, replace(previous, outcome="可核查产物：合成回执 01", lesson="合成教训"))
+        unchanged = path.read_bytes()
+        for outcome, lesson in (("冲突结果", None), ("可核查产物：合成回执 01", "冲突教训")):
+            with self.subTest(outcome=outcome, lesson=lesson), self.assertRaises(io.MemoryConflictError):
+                self.state.record_judgment_outcome(previous.id, outcome, lesson=lesson,
+                                                   expected=current, user_requested=True)
+        self.assertEqual(path.read_bytes(), unchanged)
+        self.assertEqual(len(list(self.folder.glob("JUDGMENTS.md.bak.*"))), 2)
+
+    def test_judgment_outcome_denies_without_current_authorization_and_preserves_failed_write(self):
+        self.choose("auto")
+        document, version = self.state.load_judgments()
+        row = next(row for row in document.judgments if row.outcome is None)
+        before = self.body_snapshot()
+        with patch.object(io, "read", side_effect=AssertionError("ledger read without write request")):
+            with self.assertRaises(ms.jl.JudgmentAccessError):
+                self.state.record_judgment_outcome(row.id, "合成结果", expected=version)
+            self.choose("read_only")
+            with self.assertRaises(ms.AccessError):
+                self.state.record_judgment_outcome(row.id, "合成结果", expected=version, user_requested=True)
+        self.choose("explicit")
+        with self.assertRaises(io.MemoryVersionRequiredError):
+            self.state.record_judgment_outcome(row.id, "合成结果", expected=None, user_requested=True)
+        with self.assertRaises(ms.jl.JudgmentValidationError):
+            self.state.record_judgment_outcome(row.id, " ", expected=version, user_requested=True)
+        with patch.object(io, "backup", side_effect=io.MemoryBackupError("synthetic backup failure")):
+            with self.assertRaises(io.MemoryBackupError):
+                self.state.record_judgment_outcome(row.id, "合成结果", expected=version, user_requested=True)
+        self.assertEqual(self.body_snapshot(), before)
+        self.assertEqual(list(self.folder.glob("JUDGMENTS.md.bak.*")), [])
+
+    def test_concurrent_judgment_outcomes_from_one_version_allow_only_one_write(self):
+        self.choose("explicit")
+        document, version = self.state.load_judgments()
+        target = next(row for row in document.judgments if row.outcome is None)
+        source = (
+            "import sys; from scripts import memory_state as ms, memory_io as io; "
+            "state = ms.MemoryState(sys.argv[1], ms.Host(True, True, True, True, True)); "
+            f"version = io.{version!r}; "
+            "\ntry: state.record_judgment_outcome(sys.argv[2], sys.argv[3], expected=version, user_requested=True)"
+            "\nexcept io.MemoryConflictError: sys.exit(40)"
+        )
+        command = [sys.executable, "-B", "-c", source, str(self.folder), target.id]
+        outcomes = ("synthetic outcome one", "synthetic outcome two")
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            pending = [pool.submit(subprocess.run, [*command, output], cwd=ROOT,
+                                   capture_output=True, timeout=15) for output in outcomes]
+            results = [task.result() for task in pending]
+        self.assertCountEqual([result.returncode for result in results], [0, 40],
+                              [result.stderr for result in results])
+        winner = next(output for output, result in zip(outcomes, results, strict=True) if result.returncode == 0)
+        updated, _ = self.state.load_judgments()
+        self.assertEqual(next(row for row in updated.judgments if row.id == target.id),
+                         replace(target, outcome=winner))
+        self.assertEqual(len(list(self.folder.glob("JUDGMENTS.md.bak.*"))), 1)
+
     def test_retryable_episode_cli_reauthorizes_after_concurrent_replays(self):
         self.choose("explicit")
         args = [sys.executable, "-B", str(ROOT / "scripts/memory_state.py")]
@@ -302,6 +396,148 @@ class MemoryStateTests(unittest.TestCase):
                 self.state.mutate("add", payload, write_token=token,
                                   user_requested=True, eligible_and_private=True)
         self.assertEqual(self.body_snapshot(), before)
+
+    def test_cli_content_digest_is_from_the_single_authorized_body_snapshot(self):
+        self.choose("explicit")
+        path = self.folder / "memory.md"
+        original = self.state.read_memory()
+        read = io.read
+
+        def read_then_change(target):
+            snapshot = read(target)
+            path.write_bytes(snapshot.data + "合成改动\r\n".encode("utf-8"))
+            return snapshot
+
+        host = ["--memory-dir", str(self.folder), "--accept-saved", "--state-read",
+                "--body-read", "--body-write"]
+        out = StringIO()
+        with patch.object(io, "read", side_effect=read_then_change) as reader, redirect_stdout(out):
+            self.assertEqual(ms.main(["read-memory", *host, "--with-content-digest",
+                                      "--with-episode-write-token"]), 0)
+        reader.assert_called_once()
+        self.assertEqual(json.loads(out.getvalue()), {
+            "text": original.text,
+            "content_digest": hashlib.sha256(original.data).hexdigest(),
+            "episode_write_token": ms.em.episode_write_token(original.version),
+        })
+
+        command = [sys.executable, "-B", str(ROOT / "scripts/memory_state.py")]
+        read_flags = ["read-memory", *host]
+        default = subprocess.run([*command, *read_flags], capture_output=True, check=True, timeout=15)
+        self.assertEqual(json.loads(default.stdout), {"text": self.state.read_memory().text})
+        previous = subprocess.run([*command, *read_flags, "--with-content-digest"],
+                                  capture_output=True, check=True, timeout=15)
+        observed = json.loads(previous.stdout)
+        self.assertEqual(observed["content_digest"], hashlib.sha256(path.read_bytes()).hexdigest())
+        payload = self.record()
+        write = [*command, "mutate", *host, "--operation", "add",
+                 "--eligible-and-private", "--user-requested", "--expected-digest", observed["content_digest"]]
+        subprocess.run([*write, "--data", json.dumps(payload)], capture_output=True, check=True, timeout=15)
+        before = self.body_snapshot()
+        stale = subprocess.run([*write, "--data", json.dumps(dict(payload, id="E-STALE"))],
+                               capture_output=True, timeout=15)
+        self.assertEqual(stale.returncode, 2)
+        self.assertEqual(json.loads(stale.stderr)["status"], "conflict")
+        self.assertEqual(self.body_snapshot(), before)
+
+        self.choose("off")
+        denied = subprocess.run([*command, *read_flags, "--with-content-digest", "--with-episode-write-token"],
+                                capture_output=True, timeout=15)
+        self.assertEqual(denied.returncode, 2)
+        self.assertEqual(denied.stdout, b"")
+        self.assertEqual(set(json.loads(denied.stderr)), {"error", "message"})
+        self.assertNotIn(observed["content_digest"].encode("ascii"), denied.stderr)
+
+    def stdin_mutation_args(self):
+        return ["mutate", "--memory-dir", str(self.folder), "--accept-saved", "--state-read",
+                "--body-read", "--body-write", "--user-requested", "--eligible-and-private",
+                "--operation", "add", "--data-stdin"]
+
+    def test_powershell_stdin_preserves_multiline_chinese_and_quotes(self):
+        powershell = shutil.which("pwsh") or shutil.which("powershell")
+        if powershell is None:
+            self.skipTest("PowerShell unavailable")
+        self.choose("explicit")
+        summary = '合成管道样件 "甲"\n第二行：核验完成。'
+        payload = json.dumps(dict(self.record(), summary=summary), ensure_ascii=False, indent=2)
+        env = dict(os.environ, LOJI_TEST_PYTHON=sys.executable,
+                   LOJI_TEST_SCRIPT=str(ROOT / "scripts/memory_state.py"),
+                   LOJI_TEST_MEMORY_DIR=str(self.folder))
+        script = (
+            '$utf8 = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = $utf8; '
+            '$reader = [System.IO.StreamReader]::new([Console]::OpenStandardInput(), $utf8); '
+            '$payload = $reader.ReadToEnd(); '
+            '$payload | & $env:LOJI_TEST_PYTHON -B $env:LOJI_TEST_SCRIPT mutate '
+            '--memory-dir $env:LOJI_TEST_MEMORY_DIR --accept-saved --state-read --body-read --body-write '
+            '--user-requested --eligible-and-private --operation add --data-stdin; exit $LASTEXITCODE'
+        )
+        result = subprocess.run([powershell, "-NoProfile", "-NonInteractive", "-Command", script],
+                                input=payload.encode("utf-8"), env=env, capture_output=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["status"], "updated")
+        self.assertNotIn(summary.splitlines()[0].encode("utf-8"), result.stdout + result.stderr)
+        self.assertEqual(schema.parse(self.state.read_memory().text).episodes[0]["summary"], summary)
+
+    def test_stdin_rejects_invalid_or_conflicting_sources_and_unapproved_write(self):
+        self.choose("explicit")
+        marker = "SYNTHETIC-STDIN-BODY"
+        command = [sys.executable, "-B", str(ROOT / "scripts/memory_state.py"), *self.stdin_mutation_args()]
+        valid = json.dumps(dict(self.record(), summary=marker)).encode("utf-8")
+        cases = [
+            (["--data", "{}"], valid, b"not allowed with argument"),
+            ([], b" " * (schema.MAX_REQUEST_BYTES + 1), b"exceeds input limit"),
+            ([], b'{"summary":"SYNTHETIC-STDIN-BODY"', b"invalid JSON"),
+            ([], b'{"id":"a","id":"b"}', b"duplicate JSON key"),
+            ([], b'{"id":NaN}', b"nonfinite JSON number"),
+            ([], b"\xff", b"must be UTF-8"),
+            ([], b"[]", b"requires a JSON object"),
+        ]
+        before = self.body_snapshot()
+        for extra, data, diagnostic in cases:
+            with self.subTest(diagnostic=diagnostic):
+                result = subprocess.run([*command, *extra], input=data, capture_output=True, timeout=15)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, b"")
+                self.assertIn(diagnostic, result.stderr)
+                self.assertNotIn(marker.encode(), result.stderr)
+        denied = subprocess.run([arg for arg in command if arg != "--user-requested"],
+                                input=valid, capture_output=True, timeout=15)
+        self.assertEqual(denied.returncode, 2)
+        self.assertEqual(denied.stdout, b"")
+        self.assertEqual(json.loads(denied.stderr)["error"], "AccessError")
+        self.assertNotIn(marker.encode(), denied.stderr)
+        self.assertEqual(self.body_snapshot(), before)
+        self.assertEqual(list(self.folder.glob("memory.md.bak.*")), [])
+
+    def test_stdin_mutations_share_digest_conflict_and_atomic_write_failure(self):
+        self.choose("explicit")
+        args = self.stdin_mutation_args()
+        marker = "SYNTHETIC-STDIN-FAULT"
+        payload = json.dumps(dict(self.record(), summary=marker)).encode("utf-8")
+        before = self.body_snapshot()
+        out, err = StringIO(), StringIO()
+        with (patch.object(ms.sys, "stdin", SimpleNamespace(buffer=BytesIO(payload))),
+              patch.object(io, "backup", side_effect=io.MemoryBackupError("synthetic backup failure")),
+              redirect_stdout(out), redirect_stderr(err)):
+            self.assertEqual(ms.main(args), 2)
+        self.assertEqual(out.getvalue(), "")
+        self.assertEqual(json.loads(err.getvalue())["error"], "MemoryBackupError")
+        self.assertNotIn(marker, err.getvalue())
+        self.assertEqual(self.body_snapshot(), before)
+        self.assertEqual(list(self.folder.glob("memory.md.bak.*")), [])
+
+        args += ["--expected-digest", hashlib.sha256(before["memory.md"]).hexdigest()]
+        command = [sys.executable, "-B", str(ROOT / "scripts/memory_state.py"), *args]
+        second = json.dumps(dict(self.record(), id="E-STDIN-SECOND", summary=marker)).encode("utf-8")
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            pending = [pool.submit(subprocess.run, command, input=data, capture_output=True, timeout=15)
+                       for data in (payload, second)]
+            results = [task.result() for task in pending]
+        self.assertCountEqual([result.returncode for result in results], [0, 2])
+        self.assertIn(b'"status": "conflict"', b"".join(result.stderr for result in results))
+        self.assertNotIn(marker.encode(), b"".join(result.stdout + result.stderr for result in results))
+        self.assertEqual(len(schema.parse(self.state.read_memory().text).episodes), 1)
+        self.assertEqual(len(list(self.folder.glob("memory.md.bak.*"))), 1)
 
     def test_no_directory_discovery_or_other_agent_access(self):
         self.choose("read_only")

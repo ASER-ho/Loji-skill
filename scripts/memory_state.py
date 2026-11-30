@@ -253,6 +253,12 @@ class MemoryState:
         with self.access() as auth:
             return jl.load_ledger(self.folder / "JUDGMENTS.md", **auth.body_args())
 
+    def record_judgment_outcome(self, judgment_id, outcome, *, expected, lesson=None, user_requested=False):
+        with self.access(write=True, user_requested=user_requested) as auth:
+            return jl.record_outcome(self.folder / "JUDGMENTS.md", judgment_id, outcome, lesson=lesson,
+                                     expected=expected, user_requested_write=user_requested,
+                                     timeout=self.timeout, **auth.body_args())
+
     def mutate(self, action, data, *, user_requested=False, eligible_and_private=False, **options):
         with self.access(write=True, user_requested=user_requested) as auth:
             return em.mutate(self.folder / "memory.md", self.folder / "JUDGMENTS.md",
@@ -285,11 +291,16 @@ def main(argv=None):
     parser.add_argument("--host-consent")
     parser.add_argument("--policy", choices=sorted(POLICIES))
     parser.add_argument("--expected-digest", help="previously observed state or body SHA-256; absent for a new state")
+    parser.add_argument("--with-content-digest", action="store_true",
+                        help="read-memory only: include the SHA-256 of the returned body bytes")
     parser.add_argument("--with-episode-write-token", action="store_true",
                         help="read-memory only: include the current generation for a retryable Episode add")
     parser.add_argument("--episode-write-token", help="original Memory generation for a retryable Episode add")
     parser.add_argument("--operation", choices=("add", "transition", "forget", "outcome", "forget-domain"))
-    parser.add_argument("--data", help="JSON payload for the existing Episode operation")
+    data_source = parser.add_mutually_exclusive_group()
+    data_source.add_argument("--data", help="JSON payload for the existing Episode operation")
+    data_source.add_argument("--data-stdin", action="store_true",
+                             help="mutate only: read the UTF-8 JSON payload from standard input")
     parser.add_argument("--domain")
     parser.add_argument("--matters", help="unchanged exact matter selector, JSON array")
     parser.add_argument("--as-of")
@@ -298,10 +309,14 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.expected_digest is not None and args.action not in ("set", "reset", "mutate"):
         parser.error("--expected-digest applies to set, reset or mutate")
+    if args.with_content_digest and args.action != "read-memory":
+        parser.error("--with-content-digest applies to read-memory")
     if args.with_episode_write_token and args.action != "read-memory":
         parser.error("--with-episode-write-token applies to read-memory")
     if args.episode_write_token is not None and (args.action, args.operation) != ("mutate", "add"):
         parser.error("--episode-write-token applies to mutate --operation add")
+    if args.data_stdin and args.action != "mutate":
+        parser.error("--data-stdin applies to mutate")
     if args.action != "context" and args.matters is not None:
         parser.error("--matters is only supported for context")
     if args.action != "migrate" and (args.dry_run or args.migration_target is not None):
@@ -327,6 +342,8 @@ def main(argv=None):
         elif args.action == "read-memory":
             snapshot = state.read_memory()
             result = {"text": snapshot.text}
+            if args.with_content_digest:
+                result["content_digest"] = snapshot.version.sha256
             if args.with_episode_write_token:
                 result["episode_write_token"] = em.episode_write_token(snapshot.version)
         elif args.action == "judgments":
@@ -336,7 +353,11 @@ def main(argv=None):
                                      target=args.migration_target)
             result = vars(migrated)
         else:
-            result = state.mutate(args.operation, schema.decode_json(args.data if args.data is not None else "null"),
+            if args.data_stdin:
+                data = schema.read_json_request(sys.stdin.buffer, purpose="Memory mutation")
+            else:
+                data = schema.decode_json(args.data if args.data is not None else "null")
+            result = state.mutate(args.operation, data,
                                   user_requested=args.user_requested, eligible_and_private=args.eligible_and_private,
                                   expected_digest=args.expected_digest, write_token=args.episode_write_token)
         print(json.dumps(result, ensure_ascii=True, default=str))

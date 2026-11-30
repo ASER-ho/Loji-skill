@@ -22,6 +22,7 @@ if str(ROOT) not in sys.path:
 from scripts import judgment_ledger as jl  # noqa: E402
 from scripts import memory_curation as curation  # noqa: E402
 from scripts import memory_schema as schema  # noqa: E402
+from scripts import recovery_context as recovery  # noqa: E402
 from scripts.memory_state import MemoryState, Host
 
 
@@ -127,6 +128,37 @@ class CurationTests(unittest.TestCase):
         self.assertEqual(conflict["suppressed_active_ids"], ["E-U2"])
         for group in self.result["exact_duplicate_groups"]:
             self.assertNotIn("E-U1", group["ids"])
+
+    def test_conflict_expiry_matches_both_recovery_paths(self) -> None:
+        doc = schema.parse(self.memory.read_text(encoding="utf-8"))
+        doc.episodes[:] = [
+            ep("E-DISPUTE", state="unresolved", expires_on="2040-02-03"),
+            ep("E-CURRENT"), ep("E-CURRENT-COPY"),
+            ep("E-FUTURE", date="2041-01-01"), ep("E-EXPIRED", expires_on="2040-01-02"),
+        ]
+        self.memory.write_text(doc.render_v2(), encoding="utf-8")
+        state = configured(self.folder)
+        before = self.memory.read_bytes(), self.ledger.read_bytes()
+        for day, disputed in [("02", True), ("03", True), ("04", False)]:
+            as_of = f"2040-02-{day}"
+            with self.subTest(as_of=as_of):
+                context = state.context(as_of=as_of, matters=["dup"])
+                card = recovery.recover(state, recovery.Selection("synthetic", ["dup"], as_of),
+                                        byte_budget=4096, lookup_budget=4)
+                report = curation.suggest(state, as_of=as_of)
+                conflict, = report["conflicts"]
+                self.assertEqual(conflict["ids"], ["E-DISPUTE"])
+                self.assertEqual(conflict["current_ids"], ["E-DISPUTE"] if disputed else [])
+                current = ["E-CURRENT", "E-CURRENT-COPY"]
+                self.assertEqual(conflict["suppressed_active_ids"], current if disputed else [])
+                self.assertEqual(context["unresolved"], ["dup"] if disputed else [])
+                self.assertEqual([ep["id"] for ep in context["episodes"]], [] if disputed else current)
+                self.assertEqual(card["unresolved_conflicts"], [{"matter_id": "dup"}] if disputed else [])
+                self.assertEqual([ep["id"] for ep in card["confirmed_decisions"]],
+                                 [] if disputed else current)
+                group, = report["exact_duplicate_groups"]
+                self.assertEqual(group["protected"], disputed)
+        self.assertEqual((self.memory.read_bytes(), self.ledger.read_bytes()), before)
 
     def test_correction_chain_is_protected(self) -> None:
         protected_ids = {

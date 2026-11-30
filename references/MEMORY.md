@@ -65,7 +65,7 @@ Loji 的核心是**角色与分析**，不依赖任何特定环境能力。面�
 
 ### 宿主提交前的版本核对
 
-若选择基于之前显示的状态，宿主将 status 返回的 state_digest 原样传给 set/reset 的 --expected-digest。预期首次创建可传 absent。对正文执行 mutate 时可传上次授权读取的正文 SHA-256。版本冲突时重新读取并确认本次更改。
+若选择基于之前显示的状态，宿主将 status 返回的 state_digest 原样传给 set/reset 的 --expected-digest。预期首次创建可传 absent。默认 `read-memory` 只返回 `text`。授权读取时可加 `--with-content-digest`，同时取得同一原始字节快照的 `content_digest`，供 `mutate --expected-digest` 检测正文变化。相同字节有相同摘要。用于可安全重试的 Episode add 时，通过 `--with-episode-write-token` 单独取得文件代际 token，按 [Episode 重试合同](EPISODIC_MEMORY.md) 使用。两个可选项可同时提交。版本冲突时重新读取并确认本次更改。
 
 ### 崩溃诊断与回退
 
@@ -248,7 +248,7 @@ memory_policy 仅 auto/explicit/read_only/off；confirmed 必须为布尔值。�
 
 ## 13. 格式版本检查
 
-- v1.1.6 支持的 Memory schema 版本：1、2。schema 1 仍可按原规则读取；schema 2 启用共同经历和领域协作校准。
+- v1.1.7 支持的 Memory schema 版本：1、2。schema 1 仍可按原规则读取；schema 2 启用共同经历和领域协作校准。
 - 只比较 schema_version 与支持列表；`skill_version` 是产品版本，不参与 schema 兼容判断。
 - 本版本不执行自动 schema 迁移；不得自动迁移、不得覆盖真实 `memory.md`。有用户针对本次操作的明确授权时才能使用迁移命令。
 - 缺失或不支持的 schema：明确停止读写。检查格式仅报告版本。

@@ -13,7 +13,7 @@ It checks:
 2. ``loji-dsh/lib/skill-meta.json`` agrees with it.
 3. The bundled skill version agrees with it in both root READMEs and
    ``loji-dsh/README.md``.
-4. ``ROADMAP.md`` "Current release" agrees with it.
+4. ``ROADMAP.md`` "Current release" or "Current release candidate" agrees with it.
 5. ``CHANGELOG.md`` opens with that version, or with an explicit
    ``## Unreleased`` section that is then reported as a warning.
 6. ``package.json`` agrees with the package version in those same READMEs.
@@ -37,7 +37,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 SKILL_FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---", re.DOTALL)
-ROADMAP_RELEASE = re.compile(r"^##\s+Current release:\s*v?(\d+\.\d+\.\d+)\s*$", re.MULTILINE)
+ROADMAP_RELEASE = re.compile(r"^##\s+Current release(?: candidate)?:\s*v?(\d+\.\d+\.\d+)\s*$", re.MULTILINE)
 CHANGELOG_HEADING = re.compile(r"^##\s+(.+)$", re.MULTILINE)
 CHANGELOG_VERSION = re.compile(r"^v?(\d+\.\d+\.\d+)")
 README_SKILL_VERSION = re.compile(
@@ -138,7 +138,7 @@ def check_roadmap(root: Path, version: str, report: Report) -> bool:
         return False
     matched = ROADMAP_RELEASE.search(text)
     if not matched:
-        report.error("ROADMAP.md: no '## Current release: vX.Y.Z' heading")
+        report.error("ROADMAP.md: no current release or release candidate version heading")
         return False
     if matched.group(1) != version:
         report.error(

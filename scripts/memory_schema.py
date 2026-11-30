@@ -6,9 +6,9 @@ import json
 import re
 from dataclasses import dataclass
 from datetime import date
-from typing import Any
+from typing import Any, BinaryIO
 
-SKILL_VERSION = "1.1.6"
+SKILL_VERSION = "1.1.7"
 SECTIONS = (
     "用户明确要求记住", "稳定偏好", "近期上下文", "用户纠正过的内容",
     "Loji 的观察", "归档", "不应记录",
@@ -19,6 +19,7 @@ V2_SECTIONS = (*SECTIONS[:5], EPISODES, CALIBRATION, *SECTIONS[5:])
 KINDS = ("important_joint_decision", "actual_outcome", "correction_or_learning")
 STATES = ("active", "archived", "corrected", "deprecated", "unresolved")
 MAX_ACTIVE = 50
+MAX_REQUEST_BYTES = 256 * 1024
 KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
 JUDGMENT_ID = re.compile(r"J-[A-Za-z0-9._-]{1,62}\Z")
 EPISODE_ID = re.compile(r"E-[A-Za-z0-9._-]{1,62}\Z")
@@ -66,6 +67,16 @@ def decode_json(payload: str) -> Any:
         return json.loads(payload, object_pairs_hook=pairs, parse_constant=reject_constant)
     except (json.JSONDecodeError, RecursionError) as exc:
         raise FormatError("invalid JSON") from exc
+
+
+def read_json_request(stream: BinaryIO, *, purpose: str) -> Any:
+    data = stream.read(MAX_REQUEST_BYTES + 1)
+    require(len(data) <= MAX_REQUEST_BYTES, f"{purpose} request exceeds input limit")
+    try:
+        payload = data.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise FormatError(f"{purpose} request must be UTF-8") from exc
+    return decode_json(payload)
 
 
 def validate_episodes(episodes: Any) -> None:

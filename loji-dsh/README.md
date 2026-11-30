@@ -7,7 +7,7 @@ This directory contains the DSH-specific integration for the main [Loji-skill](.
 | Package name | loji-dsh |
 | Current package version | 1.0.1 |
 | Registered skill name | loji-skill |
-| Current bundled skill version | 1.1.6 (from root SKILL.md) |
+| Current bundled skill version | 1.1.7 (from root SKILL.md) |
 | Reserved preset ID | loji |
 | Reserved preset display name | 长征机/逻辑 |
 
@@ -30,6 +30,8 @@ The curated skill description is kept in loji-dsh/lib/skill-meta.json. The sync 
 ## Installation and migration
 
 The repository URL is unchanged: `dsh plugin add github:ASER-ho/Loji-skill`. Its package identity has changed to loji-dsh. Before installing, inspect any prior dsh-loji installation and remove it to avoid double registration. A user-supplied filesystem skill with the same name may take precedence; do not delete user-owned files automatically.
+
+The table reflects the v1.1.7 release checkout. The standard install command follows the remote default branch. For a specific installation, verify its commit or archive digest alongside the bundled skill version. The v1.1.7 trigger check stopped at the isolated profile's missing model credentials and remains `ENV_BLOCKED`.
 
 ## Preset implementation
 

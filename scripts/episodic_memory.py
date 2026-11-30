@@ -59,16 +59,19 @@ def context(memory, ledger=None, *, policy, consent, domain=None, as_of=None, ma
     return project_context(doc, judgments, domain=domain, as_of=today, matters=matters)
 
 
+def is_effective(episode, as_of):
+    return episode["date"] <= as_of and (
+        episode["expires_on"] is None or episode["expires_on"] >= as_of
+    )
+
+
 def project_context(doc, judgments, *, domain, as_of, matters):
     """Apply date, current lifecycle and exact-matter filters to authorized snapshots."""
     if matters is not None:
         schema.require(isinstance(matters, list) and all(schema.nonempty(x) for x in matters),
                        "matters must be a list of nonempty exact matter names")
         matters = set(matters)
-    eligible = [
-        ep for ep in doc.episodes
-        if ep["date"] <= as_of and (ep["expires_on"] is None or ep["expires_on"] >= as_of)
-    ]
+    eligible = [ep for ep in doc.episodes if is_effective(ep, as_of)]
     disputed = {ep["relevance"] for ep in eligible if ep["state"] == "unresolved"}
     current = []
     for ep in eligible:

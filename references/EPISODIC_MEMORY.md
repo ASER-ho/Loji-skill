@@ -95,7 +95,9 @@ Python 接口为 `context(memory, ledger=None, *, policy, consent, domain=None, 
 
 后续 LOJI-L130-DISCOVERY-01 已完成带限制的验证，整体为部分验收（PARTIAL_ACCEPT / VALIDATION_COMPLETED_WITH_LIMITATIONS）：A1、A2、A4 PASS，A3 PARTIAL。原始 A3 恢复了要求的事实，但未自主使用事项筛选；指定完整事项集合的对照 PASS 不提升原始 A3 分数。历史报告中的外围准备隔离偏离同样保留，不能把整体结论改成全部通过。结果没有证明必须新增 Project Ledger，也没有证明大规模无关经历下的恢复成本、自动项目识别或多事项冲突自动发现已通过；不据此启动新功能开发。
 
-同一入口接受 add / transition / forget / outcome / forget-domain；数据通过 UTF-8 JSON stdin 提供。add 输入上面的字段（state 不传，id 与 expires_on 可省略）；transition 输入 id/state；forget 输入 id；forget-domain 输入 domain；outcome 输入 domain/id/evidence/completed/disputed/hit。对 add 和 outcome，宿主确认内容可记、已核对依据且通过隐私检查后才传 --eligible-and-private。explicit 下每项写入、以及任何模式下维护类操作，均须确认这次用户指令才传 --user-requested。没有独立授权、ledger 不可读、引用无效或写冲突时停止并如实报告。
+同一入口接受 add / transition / forget / outcome / forget-domain；底层 `episodic_memory.py` 通过 UTF-8 JSON stdin 取数据。宿主入口 `memory_state.py mutate` 可选 `--data-stdin` 读取最长 256 KiB、无 BOM 的 UTF-8 JSON，也可沿用 `--data`，两者互斥。数据内的换行由 JSON 转义。PowerShell 传输中文时应把向原生命令发送的 `$OutputEncoding` 设为无 BOM UTF-8。使用 stdin 时正文通过管道传输，宿主的记录机制仍由宿主控制。
+
+add 输入上面的字段（state 不传，id 与 expires_on 可省略）；transition 输入 id/state；forget 输入 id；forget-domain 输入 domain；outcome 输入 domain/id/evidence/completed/disputed/hit。对 add 和 outcome，宿主确认内容可记、已核对依据且通过隐私检查后才传 --eligible-and-private。explicit 下每项写入、以及任何模式下维护类操作，均须确认这次用户指令才传 --user-requested。没有独立授权、ledger 不可读、引用无效或写冲突时停止并如实报告。
 
 ### 带稳定 ID 的安全重试
 
