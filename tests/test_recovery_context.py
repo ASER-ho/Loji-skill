@@ -223,6 +223,64 @@ class RecoveryContextTests(unittest.TestCase):
         self.assertFalse(result["confirmed_decisions"])
         self.assertEqual(result["judgments"], [])
 
+    def test_omitted_episode_conflict_suppresses_project_approval_in_recover_and_lookup(self):
+        matter = "x" * 240
+        episode = dict(self.case["episodes"][2], relevance=matter, retention="project", expires_on="2040-04-01")
+        self.case["episodes"] = [episode]
+        self.case["judgments"] = [
+            dict(self.case["judgments"][2], stance="Approval", basis=["Synthetic basis"]),
+        ]
+        self.records = [
+            fact("go", "confirmed_decisions", "approval", summary_source_id="note:go"),
+            fact("same", "confirmed_decisions", "same", matter_id=matter),
+            fact("other", "confirmed_decisions", "other", matter_id="other"),
+        ]
+        self.write_memory()
+        request = dict(project=PROJECT, matters=[matter, "other"], as_of=FIXTURE["as_of"],
+                       judgment_id=episode["related_judgments"][0])
+
+        def call(action, limit, reads, data, *host_args):
+            command = [
+                sys.executable, "-B", str(ROOT / "scripts/recovery_context.py"), action,
+                "--memory-dir", str(self.memory), "--accept-saved", "--state-read", *host_args,
+                "--byte-budget", str(limit), "--lookup-budget", str(reads),
+            ]
+            result = subprocess.run(command, input=json.dumps(data).encode(), capture_output=True, check=True)
+            self.assertLessEqual(len(result.stdout), limit)
+            return json.loads(result.stdout)
+
+        wide = call("recover", 4096, 2, request, "--body-read")
+        self.assertEqual(wide["unresolved_conflicts"], [{"matter_id": matter}])
+        self.assertEqual([row["id"] for row in wide["confirmed_decisions"]], ["go", "other"])
+        self.assertEqual([row["id"] for row in wide["judgments"]], [request["judgment_id"]])
+        for reads in (1, 2):
+            small = call("recover", 460, reads, request, "--body-read")
+            self.assertTrue(small["truncated"])
+            self.assertEqual(small["unresolved_conflicts"], [])
+            self.assertEqual([row["id"] for row in small["confirmed_decisions"]], ["other"])
+            self.assertEqual(small["judgments"], [])
+
+        summary = dict(request, source_id="note:go", accept_summary=True)
+        self.assertEqual(call("lookup", 4096, 2, summary, "--body-read")["level"], "card")
+        self.assertEqual(call("lookup", 460, 2, summary, "--body-read")["status"], "evidence_insufficient")
+        self.assertEqual(call("recover", 4096, 2, request), recovery.empty_card())
+        expired = call("recover", 4096, 2, dict(request, as_of="2040-05-01"), "--body-read")
+        self.assertEqual(expired["unresolved_conflicts"], [])
+        self.assertEqual([row["id"] for row in expired["confirmed_decisions"]], ["go", "same", "other"])
+
+        self.records.insert(0, fact("limit", "hard_constraints", "Hold this other matter", matter_id="other"))
+        self.write_memory()
+        conflict_only = recovery.empty_card()
+        conflict_only["unresolved_conflicts"] = [{"matter_id": matter}]
+        conflict_only["sources"] = [f"matter:{matter}"]
+        boundary = len(recovery.encode(conflict_only))
+        competed = call("recover", boundary, 2, request, "--body-read")
+        self.assertTrue(competed["truncated"])
+        self.assertEqual([row["id"] for row in competed["hard_constraints"]], ["limit"])
+        self.assertEqual(competed["unresolved_conflicts"], [])
+        self.assertEqual([row["id"] for row in competed["confirmed_decisions"]], ["other"])
+        self.assertEqual(competed["judgments"], [])
+
     def test_compacted_context_restores_all_required_synthetic_facts_and_ignores_noise(self):
         # A new instance receives only the same scoped local state. Excess
         # history enters after the required project records in a fresh turn.
