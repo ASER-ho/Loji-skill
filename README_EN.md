@@ -45,7 +45,7 @@ The model restated the approval node accurately in all three trials using the pr
 Choose a client → verify loading → configure memory if needed.
 
 > [!WARNING]
-> **Existing installation? Do not clone over it.** Before upgrading, back up local memory, judgments and related state. For renaming the old uppercase Claude Code directory, see the [migration guide](docs/MIGRATION.md). That guide backs up `memory.md`; other private files require a separate verified backup, and authorization must be confirmed for the new host.
+> **Keep the existing installation directory.** For a Git installation, follow the [in-place v1.1.6 to v1.1.7 upgrade](docs/MIGRATION.md#upgrade-v116-to-v117) to verify your private backups and switch to the release tag. The same guide covers [renaming the legacy Claude Code folder](docs/MIGRATION.md#旧目录-loji-skill-改名).
 
 Install the whole repository as `loji-skill`, preserving relative file paths. The commands below are for a first installation and stop if the target already exists. Git is required. Installation does not initialize memory or authorize access to it.
 
