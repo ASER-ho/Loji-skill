@@ -30,7 +30,11 @@ Loji (长征机 / 逻辑 / 征酱) is a fictional AI character from The Fire Ris
 | :--- | :--- |
 | Four policies; supported hosts can restore confirmed choices | Pause role-play and handle tasks as a normal assistant |
 
-**Current release: v1.1.7** · [Release notes](https://github.com/ASER-ho/Loji-skill/releases/tag/v1.1.7) · [Changelog](CHANGELOG.md)
+**Current release: v1.1.8 · Memory Reliability & Persona Provenance** · [Release notes](https://github.com/ASER-ho/Loji-skill/releases/tag/v1.1.8) · [Changelog](CHANGELOG.md)
+
+When the byte budget omits an effective conflict from a recovery card, the recovery card suppresses affected approvals and judgments. Unrelated matters can still appear when they fit. The read-only residue audit for approved backups reports scan completion, matches, and unknown Calibration lineage separately. Persona provenance distinguishes verified game text, community sources, interpretation, Skill design, mixed support, and unverified entries. This release also updates installation and in-place upgrade guidance. Memory/Judgment schemas are 2/1 and `loji-dsh` is 1.0.1.
+
+**Previous release v1.1.7** · [Release notes](https://github.com/ASER-ho/Loji-skill/releases/tag/v1.1.7)
 
 v1.1.7 aligns expiry handling across recovery and curation, verifies multi-source summaries, and measures recovery cards by their actual UTF-8 output bytes. Authorized reads can return a body digest alongside the body, and Memory mutations accept bounded UTF-8 JSON via standard input. The Judgment ledger accepts an optional BOM and can fill a missing outcome or lesson on the original record. Memory/Judgment schemas are 2/1 and `loji-dsh` is at 1.0.1.
 
@@ -45,9 +49,9 @@ The model restated the approval node accurately in all three trials using the pr
 Choose a client → verify loading → configure memory if needed.
 
 > [!WARNING]
-> **Existing installation? Do not clone over it.** Before upgrading, back up local memory, judgments and related state. For renaming the old uppercase Claude Code directory, see the [migration guide](docs/MIGRATION.md). That guide backs up `memory.md`; other private files require a separate verified backup, and authorization must be confirmed for the new host.
+> **Keep the existing installation directory.** Follow the [in-place v1.1.7 to v1.1.8 upgrade](docs/MIGRATION.md#upgrade-v117-to-v118) to verify your backups and the release tag. On v1.1.6, first follow the [v1.1.7 upgrade](docs/MIGRATION.md#upgrade-v116-to-v117). The same guide covers [renaming the legacy Claude Code folder](docs/MIGRATION.md#旧目录-loji-skill-改名).
 
-Install the whole repository as `loji-skill`, preserving relative file paths. The commands below are for a first installation and stop if the target already exists. Git is required. Installation does not initialize memory or authorize access to it.
+Install the whole repository as `loji-skill`, preserving relative file paths. The first-install commands check out the published version from the remote default branch. Git is required, and the commands stop if the target already exists. To verify a pinned installation, check the published commit in the [v1.1.8 Release](https://github.com/ASER-ho/Loji-skill/releases/tag/v1.1.8). Installation does not initialize memory or authorize access to it.
 
 ### Claude Code
 
@@ -194,7 +198,7 @@ Install the DSH plugin with `dsh plugin add github:ASER-ho/Loji-skill`. The adap
 | Installation item | Current source version |
 | --- | --- |
 | Current package version | 1.0.1 |
-| Current bundled skill version | 1.1.7 |
+| Current bundled skill version | 1.1.8 |
 
 These versions describe the package built from this checkout. The install command follows the remote default branch. To verify a specific version, check the installed commit and bundled skill version.
 

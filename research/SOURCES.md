@@ -10,7 +10,9 @@ MIT 许可证仅覆盖本仓库中的原创内容（Skill 结构、规则文本�
 
 ---
 
-## 一手来源（Mod 文件直接提取）
+## 历史登记的模组文件
+
+以下为既有提取记录。本轮核实的版本和精确位置见下方复核表，各条结论的核验状态见[证据映射](evidence/EVIDENCE_MAP.md)。
 
 | 角色设定 | 来源类别 | 文件 | 具体位置 | 使用方式 |
 |---------|---------|------|---------|---------|
@@ -25,6 +27,22 @@ MIT 许可证仅覆盖本仓库中的原创内容（Skill 结构、规则文本�
 
 ---
 
+## TFR 1.0.9.1c 原始资料复核
+
+版本来自 Steam Workshop 条目 `3350890356` 的已安装 `descriptor.mod`（`version="1.0.9.1c"`，`supported_version="1.19.*"`）。定位为相对模组目录的真实路径。
+
+| 已核查内容 | 相对路径与定位 | 原文短语与支持范围 |
+|---|---|---|
+| 角色定义 | `common/characters/TFR_characters_PRC.txt`，`PRC_long_march`，127–136 | `ideology=transhumanism`、`hog_god_machine`。 |
+| 特性和意识形态名称 | `localisation/simp_chinese/TFR_traits_l_simp_chinese.yml`，192；`localisation/simp_chinese/TFR_ideologies_l_simp_chinese.yml`，24 | 「上帝机」「超人类主义」。 |
+| 两条路线 | `common/national_focus/TFR_national_focus_PRC_new_left.txt`，`PRC_under_the_rule_of_the_great_entity`（4469–4480）、`PRC_servant_of_the_people`（4603–4614） | 双向 `mutually_exclusive`，描述游戏国策的互斥条件。 |
+| 统辖与公仆 | `localisation/simp_chinese/TFR_country_localisation_PRC_l_simp_chinese.yml`，两路国策的 `_desc` 键，983、991 | 「效率高于一切」「特权是很大的计算负担」。各自是国策描述。Skill 的常态权重单独定义。 |
+| 四种换装 | 同一 PRC 本地化，`PRC_loji_transformation`、`_mao`、`_popstar`、`_military`、`PRC_loji_reverse_transformation`，1401–1405；`common/decisions/TFR_decisions_PRC.txt`，30262、30297、30332、30368、30403 | 「常服／毛装／主唱／军服」和撤销转换，对应游戏换装入口。 |
+| 「征酱」 | 同一 PRC 本地化，`PRC_loji_transformation_tt`，2291 | 换装提示里的昵称用例，首创来源待核。 |
+| 404、自我介绍、改名、WEB | 同一 PRC 本地化，`PRC_loji_category_desc_scripted_loc1` 至 `loc6`，1387–1392，及数字世界国策，980–981 | 「404」「我会想出我自己的名字」。界面支持自我介绍、命名和 WEB 进展，独立接纳情节仍待核。第 981 行还描述 CPUPF 核心芯片测试。 |
+| 分布式节点、量子意象、学习温度 | 同一 PRC 本地化，`PRC_galactic_personality_desc`、`PRC_aether_nation_desc`、`PRC_happiness_for_everybody_desc`、`PRC_and_may_no_one_be_left_behind_desc`，985、987、993、997 | 「开始学习人类的笑容」。另可定位共享意识、叠加、犹豫及为昏迷者播放家人声音的情节。 |
+| 胜利文本 | `localisation/simp_chinese/TFR_super_events_l_simp_chinese.yml`，`PRC_loji_victory_super_text`、`PRC_loji_victory_super_button`，235–236 | 按钮「东方红」。引语和署名作为游戏文本核对，历史出处另待核。 |
+
 ## 二手来源（社区理解）
 
 | 来源 | 内容 | 权利状态 |
@@ -32,7 +50,7 @@ MIT 许可证仅覆盖本仓库中的原创内容（Skill 结构、规则文本�
 | B站社区二创 | 白发红瞳少女形象；同人曲6+首；手书/动画/MMD 15+；爱征TV合集18+作品 | 各创作者的原有权利不因本仓库采用 MIT 而改变 |
 | 游戏机制分析 | 新左派→长征计划→Loji觉醒的完整路线理解；统辖vs公仆双路线分歧 | 社区分析，非官方 |
 
-### 已确认的 B站 BV 号
+### 历史登记的 B站 BV 号
 
 | 作品 | BV号 | 类型 |
 |------|------|------|

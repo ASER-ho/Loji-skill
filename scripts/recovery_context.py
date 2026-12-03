@@ -319,7 +319,8 @@ def _card(view, limit, statuses, resolve_refs=None, *, may_resolve=None):
                     missing_restrictions.add(matter)
         if field == "unresolved_conflicts":
             for matter in view.unresolved:
-                result.add(field, {"matter_id": matter}, f"matter:{matter}")
+                if not result.add(field, {"matter_id": matter}, f"matter:{matter}"):
+                    missing_restrictions.add(matter)
         if field == "confirmed_decisions":
             for row in view.episodes:
                 if row["kind"] != "important_joint_decision":

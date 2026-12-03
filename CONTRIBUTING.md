@@ -51,9 +51,9 @@ skills-ref validate "$PWD"
 
 三处版本号语义不同，不要一起改：
 
-- `SKILL.md` 的 `metadata.version` —— 技能版本（当前 1.1.4）；
+- `SKILL.md` 的 `metadata.version` —— 技能版本（当前为 1.1.8）；
 - `loji-dsh/lib/skill-meta.json` —— 由 `npm run sync:meta` 从上面派生，不要手改；
-- `package.json` 的 `version` —— npm 包版本，与技能版本独立，当前固定 1.0.0。
+- `package.json` 的 `version` —— npm 包版本，与技能版本独立，当前固定 1.0.1。
 
 `python scripts/check_docs_consistency.py` 会交叉校验上面三处与 `CHANGELOG.md`、`ROADMAP.md`、`loji-dsh/README.md` 的说法是否一致。版本漂移在 CI 里是硬失败。
 

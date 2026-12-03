@@ -1,6 +1,61 @@
-# 从旧目录 `Loji-skill` 迁移
+# 安装升级与旧目录改名
 
-[← 返回 README](../README.md)
+[← 返回 README](../README.md) · [English README](../README_EN.md)
+
+## Upgrade v1.1.7 to v1.1.8
+
+以下步骤适用于正式 v1.1.7 的 Git 安装，在原安装目录更新。DSH 插件管理器使用宿主的更新流程。
+
+1. 暂停使用该安装的会话，在仓库外的受保护位置备份现有 Memory、Judgment、授权状态和项目接入配置。逐个核对源文件与备份的 SHA-256。文件缺失、无法读取或哈希不符时立即停止并核查。
+2. 确认 `git status --short --untracked-files=no` 无输出，`git remote get-url origin` 指向 `ASER-ho/Loji-skill`，`git rev-parse HEAD` 为正式 v1.1.7 的 `45a4197311346098d0f08ba59908b2ea234bdcd8`。任一检查失败或结果不符时立即停止。
+3. 获取正式标签，将解引用后的完整 SHA 与 [v1.1.8 Release](https://github.com/ASER-ho/Loji-skill/releases/tag/v1.1.8) 的交付提交逐字核对。命令失败或结果不符时立即停止。
+
+   ```text
+   git fetch origin tag v1.1.8
+   git rev-parse "v1.1.8^{commit}"
+   ```
+
+4. 切换到已核对的标签。确认 HEAD 与 Release 的交付提交一致，并逐个核对四类私有文件与备份的 SHA-256。切换失败或哈希不符时立即停止，保留备份。
+
+   ```text
+   git switch --detach --no-overwrite-ignore v1.1.8
+   git rev-parse HEAD
+   ```
+
+切换仅更新跟踪文件。现有私有文件的原始字节、Schema 和保存的授权状态应保持一致。新宿主的接入许可按 [接入指南](../references/CODEX_SETUP.md) 重新确认。
+
+English summary: Pause sessions that use this installation. Back up the four private files outside the repository and verify each SHA-256. Verify the configured remote, a clean tracked checkout, and the official v1.1.7 HEAD. Fetch the v1.1.8 tag and compare its peeled commit with the full SHA in the GitHub Release. Switch to that tag with `--no-overwrite-ignore`, then recheck HEAD and the four private file hashes. Stop on any error or mismatch. Confirm authorization separately for a new host.
+
+## Upgrade v1.1.6 to v1.1.7
+
+适用于 README 的 Git 安装，在原安装仓库内更新。DSH 插件管理器安装使用宿主的更新流程。若还使用 Claude Code 的旧大写目录，目录改名是下节的独立操作。
+
+1. 暂停正在使用此安装的会话。从已确认的本地目录备份现有 `memory.md`、`JUDGMENTS.md`、`memory.state.json` 和接入配置。备份放在仓库外的受保护位置，逐个比较源文件和备份的 SHA-256。缺失、无法读取、有不明变更或哈希不符时，先核对相应文件再继续。新宿主的接入授权按 [接入指南](../references/CODEX_SETUP.md) 重新确认。
+2. 在原安装仓库根目录执行以下检查。第一条应无输出，第二条应指向 `ASER-ho/Loji-skill`，第三条应为正式 v1.1.6 提交 `3b6ec2d84a3baf3e7ef61151f5103b20b1950dda`。如任一命令失败或结果不符，停止并检查本地安装。
+
+   ```text
+   git status --short --untracked-files=no
+   git remote get-url origin
+   git rev-parse HEAD
+   ```
+
+3. 获取正式标签并核对解析后的提交。失败或结果并非 `45a4197311346098d0f08ba59908b2ea234bdcd8` 时停止。
+
+   ```text
+   git fetch origin tag v1.1.7
+   git rev-parse "v1.1.7^{commit}"
+   ```
+
+4. 切换到已核对标签，然后再次核对 HEAD 和私人文件的 SHA-256。仓库会停在固定标签的 detached HEAD，`--no-overwrite-ignore` 遇到与新版本跟踪文件同名的忽略文件时中止切换。此步骤只更新发行文件，既有 Memory Schema 和授权状态按原字节保留，正文迁移与重新授权分别按各自的明确操作办理。发生错误或哈希异常时，保留备份，停止并核查。
+
+   ```text
+   git switch --detach --no-overwrite-ignore v1.1.7
+   git rev-parse HEAD
+   ```
+
+English summary: These commands apply to an existing Git installation. Keep the original directory, verify private backups outside it, and check the official v1.1.6 and v1.1.7 commit IDs before switching. Recheck the original private files against the backup hashes after updating. A tag switch leaves the memory schema and saved authorization unchanged. Set up authorization separately if you change hosts.
+
+## 旧目录 `Loji-skill` 改名
 
 以下步骤仅适用于 Claude Code 的旧安装目录 `~/.claude/skills/Loji-skill`。
 

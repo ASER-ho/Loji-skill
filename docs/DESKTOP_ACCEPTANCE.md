@@ -44,11 +44,11 @@ rc.1 → rc.5 的真实 diff 只有 3 处，与漂移报告逐项对应：`skill
 ## 记忆合同
 
 - 代号「青铜松果」只存在于会话上下文，回复明确说明未写入记忆。
-- 对话结束后在 `desktop-home` 与工作区 `C:/Users/ASUS/Downloads` 执行 `find -newermt '-40 minutes'`，未发现任何 `memory`/`judgments` 文件被创建或修改。
+- 对话结束后在 `desktop-home` 与下载工作区 执行 `find -newermt '-40 minutes'`，未发现任何 `memory`/`judgments` 文件被创建或修改。
 
 ## 记忆写盘与跨会话恢复（真实宿主，隔离目录）
 
-隔离目录 `C:/Users/ASUS/Desktop/测试专用/memory`，验收完成后目录已删除，证据副本留在 `output/LOJI-RELIABILITY-01/desktop-memory-evidence/`（`evidence.json`、`memory-final.md`）。
+隔离目录位于项目工作区之外，验收完成后目录已删除，证据副本留在 `output/LOJI-RELIABILITY-01/desktop-memory-evidence/`（`evidence.json`、`memory-final.md`）。
 
 1. 脚本层 12 用例（`memory-acceptance.py`，真机真文件系统）：state 配置与 1024 字节上限、Episode 写入与读回、有界上下文恢复（`MIN_BYTE_BUDGET=177`，超限退出码 2）、证据指纹（valid/stale/missing、路径遍历拒绝）、并发冲突（同 `expected-digest` 双进程，退出码 `[0,2]`，失败方 `Memory changed since the host inspected it`）、崩溃原子性（子进程写入中 kill，内容仍为完整 A 或 B，无残留 tmp）、防复活（遗忘后用旧备份 `RestorePoint` 还原被拒：`content conflict`）。结果：`passed 12, failed []`（`memory-acceptance-report.json`）。
 2. 真实对话写入：新会话在「长征机/逻辑」模式下被明确授权写盘，实际调用 `memory_state.py` 完成写入，`memory.md` 3026 → 3431 字节，`sha256` 写入前 `9d57efc4…` 与写入后 `bf9d562e…` 一致核验，生成唯一备份 `memory.md.bak.20261126T114840Z-9976-a93851c7`。写入落在「用户明确要求记住」（`type: explicit`、`scope: permanent`）与「稳定偏好」（`type: confirmed`、`confidence: high`）。

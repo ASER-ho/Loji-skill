@@ -86,6 +86,7 @@ python scripts/memory_impact.py --memory-dir PATH --accept-saved --state-read --
 请求经标准输入传入，包含 `kind`（memory/episode/judgment/source/calibration）、精确 `key` 或经批准的 `literal`、`purpose`（impact/residue）。报告逐载体列出状态、关系、安全的定位符、依据类别、是否独立支持及覆盖范围，并分开计数已确认、可能残留、无法访问、无法判断与未扫描。
 
 - 只检查同一次授权快照内受控的 Memory、Judgment、Episode、Calibration 与归档；备份必须是宿主逐文件核准的名单。
+- 指定备份的 `state: checked` 表示文件已完成检查。若同时有 `reason: no_lineage_metadata`，其中存在非空 Calibration，针对本次非 Calibration 目标无法确认派生来源。命中独立列于 `hits`，`counts.unknown` 仍按载体的 `state` 计数。
 - 路径越界、预算不足、不可解析或快照在扫描中变化时，停止相应分支并报告，不继续猜测。
 - 摘要省略目标原文、绝对路径和可猜测的短秘密指纹；指纹只用于快照一致性。
 - `off` 时零正文读取；`read_only` 可读且文件哈希不变。
@@ -248,7 +249,7 @@ memory_policy 仅 auto/explicit/read_only/off；confirmed 必须为布尔值。�
 
 ## 13. 格式版本检查
 
-- v1.1.7 支持的 Memory schema 版本：1、2。schema 1 仍可按原规则读取；schema 2 启用共同经历和领域协作校准。
+- v1.1.8 支持的 Memory schema 版本：1、2。schema 1 仍可按原规则读取；schema 2 启用共同经历和领域协作校准。
 - 只比较 schema_version 与支持列表；`skill_version` 是产品版本，不参与 schema 兼容判断。
 - 本版本不执行自动 schema 迁移；不得自动迁移、不得覆盖真实 `memory.md`。有用户针对本次操作的明确授权时才能使用迁移命令。
 - 缺失或不支持的 schema：明确停止读写。检查格式仅报告版本。

@@ -107,6 +107,7 @@ def _judgment_hits(doc, kind, key, literal):
 def _load(path, root, kind, key, literal, ledger):
     path = io.guard.managed_path(path, root=root)
     snapshot = io.read(path, max_bytes=FILE_LIMIT)
+    unknown_lineage = False
     if ledger:
         doc = jl.parse_ledger(snapshot.text)
         if jl.validate_judgments(doc.judgments):
@@ -115,7 +116,9 @@ def _load(path, root, kind, key, literal, ledger):
     else:
         doc = schema.parse(snapshot.text)
         hits = _memory_hits(doc, kind, key, literal)
-    return hits, snapshot.version
+        unknown_lineage = kind != "calibration" and any(domain["outcome_ids"]
+                                                       for domain in doc.calibration.values())
+    return hits, snapshot.version, unknown_lineage
 
 
 def _scan_branch(state, filename, names, request, budget, branches, missing_is_absent=False):
@@ -123,14 +126,14 @@ def _scan_branch(state, filename, names, request, budget, branches, missing_is_a
         return "unscanned", "lookup_budget"
     path = state.folder / filename
     try:
-        hits, version = _load(path, state.folder, *request, filename.startswith("JUDGMENTS.md"))
+        hits, version, unknown_lineage = _load(path, state.folder, *request, filename.startswith("JUDGMENTS.md"))
     except FileNotFoundError:
         return ("absent", "missing") if missing_is_absent else ("unavailable", "missing")
     except (OSError, io.guard.PathBoundaryError):
         return "unavailable", "file_unavailable"
     except (ValueError, io.MemoryIOError, jl.JudgmentLedgerError):
         return "unknown", "snapshot_unusable"
-    branches.append((path, version, names, hits))
+    branches.append((path, version, names, hits, unknown_lineage))
     return "checked", None
 
 
@@ -183,7 +186,7 @@ def audit(state, *, kind, key=None, literal=None, purpose, carriers=CARRIERS, ap
             for row in backups:
                 status, reason = _scan_branch(state, approved_backups[row["index"] - 1], [row], request, budget, branches)
                 row.update(state=status, reason=reason)
-            for path, token, selected, hits in branches:
+            for path, token, selected, hits, unknown_lineage in branches:
                 unchanged = _unchanged(path, token)
                 for row in selected:
                     if not unchanged:
@@ -195,6 +198,8 @@ def audit(state, *, kind, key=None, literal=None, purpose, carriers=CARRIERS, ap
                     ]
                     if name == "calibration" and kind != "calibration":
                         row.update(state="unknown", reason="no_lineage_metadata")
+                    elif name == "backup" and unknown_lineage:
+                        row["reason"] = "no_lineage_metadata"
     except (ms.StateError, OSError, io.MemoryIOError, io.guard.PathBoundaryError):
         for row in all_rows:
             row.update(state="unavailable", reason="authorization_or_state", hits=[])

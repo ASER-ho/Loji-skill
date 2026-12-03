@@ -3,7 +3,22 @@
 This file is the repository-local contract for the current release. It is
 written to be readable without access to any maintainer-only workspace.
 
-## Current release: v1.1.7
+## Current release: v1.1.8
+
+**Theme:** Memory Reliability & Persona Provenance.
+**Status:** RELEASED / ENGINEERING_ACCEPTED.
+**Authorization:** L118-RESELECT-01 / RELEASE_CANDIDATE_ACCEPTED / RELEASE_AUTHORIZED.
+**Previous release baseline:** v1.1.7 at `45a4197311346098d0f08ba59908b2ea234bdcd8`.
+**Release record:** [v1.1.8 Release](https://github.com/ASER-ho/Loji-skill/releases/tag/v1.1.8).
+
+- R01 handles approvals and judgments affected by unresolved conflicts omitted by the recovery card's byte budget.
+- R02 reports unknown Calibration lineage in checked, approved backups while preserving match semantics and state-based counts.
+- R03 records verified game sources, provenance categories and remaining unknowns. R05 carries the Git installation and upgrade documentation and repository maintenance.
+- R04 closed with no qualifying gain and remains outside this release. R06 stays frozen pending user validation.
+
+Memory/Judgment schemas remain 2/1 and `loji-dsh` remains at 1.0.1. The engineering gate covers production CLI repros, regression, cross-platform CI, package contents and synthetic upgrade. See [CHANGELOG.md](CHANGELOG.md) for the release scope.
+
+## Previous release: v1.1.7
 
 **Status:** RELEASED / ENGINEERING_ACCEPTED_WITH_APPROVED_EXCEPTIONS.
 **Authorization:** L117-DEV-01 / L117-RELEASE-01.
