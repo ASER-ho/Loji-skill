@@ -6,7 +6,7 @@
 
 `ROADMAP.md` 的 `v1.1.0 release boundaries` 一节列出了明确不做的事：数据库、服务器、GUI、桌面宠物、常驻进程、向量库、额外 agent 运行时、第三方依赖。提这些方向的 PR 会被直接关闭，不是评审意见问题。
 
-`ROADMAP.md` 的 `Current release` 一节写明了当前版本的验收方式和授权链。发版级别的大改动需要一条对应的授权条目，不要自行发明编号。
+`ROADMAP.md` 的 `Current release candidate` 一节写明了当前版本的验收方式和授权链。发版级别的大改动需要一条对应的授权条目，不要自行发明编号。
 
 ## 环境
 
@@ -51,9 +51,9 @@ skills-ref validate "$PWD"
 
 三处版本号语义不同，不要一起改：
 
-- `SKILL.md` 的 `metadata.version` —— 技能版本（当前 1.1.4）；
+- `SKILL.md` 的 `metadata.version` —— 技能版本（此候选为 1.1.8）；
 - `loji-dsh/lib/skill-meta.json` —— 由 `npm run sync:meta` 从上面派生，不要手改；
-- `package.json` 的 `version` —— npm 包版本，与技能版本独立，当前固定 1.0.0。
+- `package.json` 的 `version` —— npm 包版本，与技能版本独立，当前固定 1.0.1。
 
 `python scripts/check_docs_consistency.py` 会交叉校验上面三处与 `CHANGELOG.md`、`ROADMAP.md`、`loji-dsh/README.md` 的说法是否一致。版本漂移在 CI 里是硬失败。
 

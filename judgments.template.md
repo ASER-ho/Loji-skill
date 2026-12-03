@@ -1,6 +1,6 @@
 ---
 schema_version: 1
-skill_version: "1.1.7"
+skill_version: "1.1.8"
 ---
 
 # Loji 判断账本（Judgments）

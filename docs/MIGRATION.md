@@ -2,6 +2,30 @@
 
 [← 返回 README](../README.md) · [English README](../README_EN.md)
 
+## Upgrade v1.1.7 to the v1.1.8 candidate
+
+仅用于获准的候选验证。Git 原位更新沿用下方正式版本指引的备份方法，在原安装目录操作。新建的隔离安装可先按 README 安装正式 v1.1.7，再按以下步骤切换候选。
+
+1. 暂停使用该安装的会话，在仓库外的受保护位置备份现有 Memory、Judgment、授权状态和项目接入配置。逐个核对源文件与备份的 SHA-256。
+2. 确认 `git status --short --untracked-files=no` 无输出，`git remote get-url origin` 指向 `ASER-ho/Loji-skill`，`git rev-parse HEAD` 为正式 v1.1.7 的 `45a4197311346098d0f08ba59908b2ea234bdcd8`。
+3. 获取候选并核对 `FETCH_HEAD` 与工程交接记录中的完整候选 SHA 一致。结果不符则停止。
+
+   ```text
+   git fetch --no-tags origin refs/heads/implementation/loji-1.1.8-reselect
+   git rev-parse "FETCH_HEAD^{commit}"
+   ```
+
+4. 将下列 `CANDIDATE_SHA` 替换为上一步已核对的完整提交。切换后核对 HEAD 和四类私有文件的 SHA-256，发现不一致则停止并保留备份。
+
+   ```text
+   git switch --detach --no-overwrite-ignore CANDIDATE_SHA
+   git rev-parse HEAD
+   ```
+
+切换仅更新跟踪文件。现有私有文件的原始字节、Schema 和保存的授权状态应保持一致。新宿主的接入许可按 [接入指南](../references/CODEX_SETUP.md) 重新确认。
+
+English summary: For candidate validation, back up and hash the four private files outside the Git installation. Confirm the clean tracked checkout at the official v1.1.7 commit, fetch the candidate branch without tags, and compare the fetched SHA with the full SHA in the engineering handoff. Detach at that verified commit and compare the private files with their backup hashes. Confirm authorization separately for a new host.
+
 ## Upgrade v1.1.6 to v1.1.7
 
 适用于 README 的 Git 安装，在原安装仓库内更新。DSH 插件管理器安装使用宿主的更新流程。若还使用 Claude Code 的旧大写目录，目录改名是下节的独立操作。

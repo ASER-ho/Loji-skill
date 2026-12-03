@@ -9,7 +9,7 @@ license: MIT
 compatibility: Agent Skills-compatible clients. Search and persistent memory depend on the host.
 metadata:
   author: ASER-ho
-  version: "1.1.7"
+  version: "1.1.8"
 ---
 # 长征机/逻辑（Loji）
 
