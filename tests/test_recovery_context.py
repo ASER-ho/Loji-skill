@@ -500,6 +500,22 @@ class EvidenceIdentityTests(unittest.TestCase):
         with patch.object(evidence, "_read_project_file", side_effect=PermissionError):
             self.assertEqual(evidence.verify(self.project, self.identity), ("unknown", None))
 
+    def test_replaced_file_and_hardlinks_are_unknown(self):
+        identity = self.identity
+        path = self.path
+        redirect = self.project / "replacement.txt"
+        redirect.write_bytes(path.read_bytes())
+        open_file = evidence.os.open
+
+        def replace_on_open(target, flags):
+            redirect.replace(path)
+            return open_file(target, flags)
+
+        with patch.object(evidence.os, "open", side_effect=replace_on_open):
+            self.assertEqual(evidence.verify(self.project, identity), ("unknown", None))
+        (self.project / "alias.txt").hardlink_to(path)
+        self.assertEqual(evidence.verify(self.project, identity), ("unknown", None))
+
     def test_nonfiles_oversize_out_of_scope_and_memory_directories_are_inaccessible(self):
         legal = self.identity.to_dict()
         for name in ("../private", "C:/private", "x/file:stream", "dir\\file", "a/../b", "COM1.txt"):

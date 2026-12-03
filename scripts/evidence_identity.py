@@ -94,13 +94,9 @@ def _stamp(info):
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
 
 
-def _checked_path(root, relative_path, excluded):
-    root = Path(root)
-    if not root.is_absolute() or ".." in root.parts:
-        raise EvidenceError("project root must be an authorized absolute directory")
-    parts = _parts(relative_path)
+def _checked_path(root, path, excluded):
     try:
-        path = guard.managed_path(root.joinpath(*parts), root=root)
+        path = guard.managed_path(path, root=root)
     except guard.PathBoundaryError as exc:
         raise EvidenceError("invalid scoped evidence file") from exc
     if excluded is not None and path.parent.resolve().is_relative_to(Path(excluded).resolve()):
@@ -112,16 +108,20 @@ def _checked_path(root, relative_path, excluded):
 
 
 def _read_project_file(root, relative_path, *, excluded=None):
-    path, before = _checked_path(root, relative_path, excluded)
+    root = Path(root)
+    if not root.is_absolute() or ".." in root.parts:
+        raise EvidenceError("project root must be an authorized absolute directory")
+    path = root.joinpath(*_parts(relative_path))
+    path, before = _checked_path(root, path, excluded)
     flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
     with os.fdopen(os.open(path, flags | getattr(os, "O_NONBLOCK", 0)), "rb") as handle:
         opened = os.fstat(handle.fileno())
-        _, current = _checked_path(root, relative_path, excluded)
+        _, current = _checked_path(root, path, excluded)
         if _stamp(opened) != _stamp(before) or _stamp(current) != _stamp(before):
             raise EvidenceError("evidence changed while opening")
         data = handle.read(FILE_LIMIT + 1)
         after = os.fstat(handle.fileno())
-    _, current = _checked_path(root, relative_path, excluded)
+    _, current = _checked_path(root, path, excluded)
     if (len(data) != before.st_size or _stamp(after) != _stamp(before) or
             _stamp(current) != _stamp(before) or after.st_ctime_ns != opened.st_ctime_ns or
             current.st_ctime_ns != before.st_ctime_ns):
