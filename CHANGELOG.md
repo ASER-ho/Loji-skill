@@ -1,12 +1,12 @@
 # Changelog
 
-## v1.1.8（发行候选）— Memory Reliability & Persona Provenance
+## v1.1.8（正式版本）— Memory Reliability & Persona Provenance
 
 - 记忆恢复：有效未决冲突因恢复卡字节预算被省略时，抑制受影响的批准和判断。无关事项仍按原范围和预算处理，摘要回查沿用同一恢复卡规则。
 - 残留审计：对宿主逐文件批准的备份，分别表达检查完成、残留命中和未知的非空 Calibration 派生关系。保留已有命中分类和按状态统计的 `counts.unknown`。
 - 人格来源：复核九锚点、四形态、双路线和关键原作线索。区分原文证据、解释、社区及 Skill 设计，标明混合支持和未核实条目。温度与引语的出处按原作证据表述。
 - 安装维护：补齐 Git 原位升级说明、备份校验和新宿主授权指引。Memory/Judgment Schema 为 2/1，DSH 适配包为 1.0.1。
-- 发布状态：L118-RESELECT-01 授权候选工程验证。正式发行尚待主管批准。
+- 发布授权为 L118-RESELECT-01。交付提交见 [v1.1.8 Release](https://github.com/ASER-ho/Loji-skill/releases/tag/v1.1.8)。
 
 ## v1.1.7（正式版本）
 

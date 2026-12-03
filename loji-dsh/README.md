@@ -31,7 +31,7 @@ The curated skill description is kept in loji-dsh/lib/skill-meta.json. The sync 
 
 The repository URL is unchanged: `dsh plugin add github:ASER-ho/Loji-skill`. Its package identity has changed to loji-dsh. Before installing, inspect any prior dsh-loji installation and remove it to avoid double registration. A user-supplied filesystem skill with the same name may take precedence; do not delete user-owned files automatically.
 
-The table describes the v1.1.8 release candidate. The standard install command follows the remote default branch, whose current published Skill release is v1.1.7. For a specific installation, verify its commit or archive digest alongside the bundled skill version. The v1.1.7 trigger check stopped at the isolated profile's missing model credentials and remains `ENV_BLOCKED`.
+The table describes the published v1.1.8 Skill. The standard install command follows the remote default branch. The [v1.1.8 Release](https://github.com/ASER-ho/Loji-skill/releases/tag/v1.1.8) records the exact published Skill commit. For a specific installation, verify its commit or archive digest alongside the bundled skill version. The v1.1.7 trigger check stopped at the isolated profile's missing model credentials and remains `ENV_BLOCKED`.
 
 ## Preset implementation
 
