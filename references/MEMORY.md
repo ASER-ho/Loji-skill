@@ -86,6 +86,7 @@ python scripts/memory_impact.py --memory-dir PATH --accept-saved --state-read --
 请求经标准输入传入，包含 `kind`（memory/episode/judgment/source/calibration）、精确 `key` 或经批准的 `literal`、`purpose`（impact/residue）。报告逐载体列出状态、关系、安全的定位符、依据类别、是否独立支持及覆盖范围，并分开计数已确认、可能残留、无法访问、无法判断与未扫描。
 
 - 只检查同一次授权快照内受控的 Memory、Judgment、Episode、Calibration 与归档；备份必须是宿主逐文件核准的名单。
+- 指定备份的 `state: checked` 表示文件已完成检查。若同时有 `reason: no_lineage_metadata`，其中存在非空 Calibration，针对本次非 Calibration 目标无法确认派生来源。命中独立列于 `hits`，`counts.unknown` 仍按载体的 `state` 计数。
 - 路径越界、预算不足、不可解析或快照在扫描中变化时，停止相应分支并报告，不继续猜测。
 - 摘要省略目标原文、绝对路径和可猜测的短秘密指纹；指纹只用于快照一致性。
 - `off` 时零正文读取；`read_only` 可读且文件哈希不变。

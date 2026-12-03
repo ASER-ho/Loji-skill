@@ -110,6 +110,73 @@ class MemoryImpactTests(unittest.TestCase):
             report = impact.audit(self.state, kind="episode", key="E-TEST", purpose="residue")
         self.assertTrue(all(row["state"] == "unavailable" for row in report["carriers"]))
 
+    def test_approved_backup_reports_unknown_calibration_lineage_and_preserves_hits(self):
+        self.write_snapshots()
+        outcomes = {"SYN-OUTCOME": True}
+        calibration = {"test": {**impact.schema.outcome_stats(outcomes), "outcome_ids": outcomes}}
+        marker = "SYN-RESIDUE"
+        backup = "memory.md.bak.20400101T010203Z-17-deadbeef"
+        empty = "memory.md.bak.20400101T010203Z-18-deadbeef"
+        ledger = "JUDGMENTS.md.bak.20400101T010203Z-17-deadbeef"
+        unapproved = "memory.md.bak.20400101T010203Z-19-deadbeef"
+        (self.folder / backup).write_text(
+            fresh_memory(calibration=calibration).replace("## 归档\n", f"## 归档\n{marker}\n"), encoding="utf-8")
+        (self.folder / empty).write_text(fresh_memory(), encoding="utf-8")
+        (self.folder / ledger).write_text(ledger_text(RECORDS), encoding="utf-8")
+        (self.folder / unapproved).write_bytes((self.folder / backup).read_bytes())
+        names = [backup, empty, ledger]
+        before = {path.name: path.read_bytes() for path in self.folder.iterdir()}
+        request = dict(kind="episode", literal=marker, purpose="residue", backup_indices=[1, 2, 3])
+        read = io.read
+
+        def approved_read(path, **kwargs):
+            self.assertNotEqual(path.name, unapproved)
+            return read(path, **kwargs)
+
+        def rows(report):
+            return [row for row in report["carriers"] if row["carrier"] == "backup"]
+
+        with patch.object(io, "read", side_effect=approved_read), patch("os.scandir", side_effect=AssertionError):
+            report = impact.audit(self.state, **request, approved_backups=names, lookup_budget=5)
+        memory, empty_memory, judgment = rows(report)
+        self.assertEqual((memory["state"], memory["reason"]), ("checked", "no_lineage_metadata"))
+        self.assertEqual(memory["hits"], [
+            dict(row=6, relation="possible", basis="literal_overlap", within="archive"),
+        ])
+        self.assertEqual((empty_memory["state"], empty_memory["reason"]), ("checked", None))
+        self.assertEqual((judgment["state"], judgment["reason"]), ("checked", None))
+        self.assertEqual(report["counts"]["possible"], 1)
+        self.assertEqual(report["counts"]["unknown"], 1)
+        for private in (str(self.folder), marker, *names, unapproved):
+            self.assertNotIn(private, json.dumps(report))
+
+        exact = impact.audit(self.state, kind="calibration", key="SYN-OUTCOME", purpose="residue",
+                             approved_backups=names, backup_indices=[1])
+        self.assertIsNone(rows(exact)[0]["reason"])
+        self.assertEqual(rows(exact)[0]["hits"], [
+            dict(row=1, relation="explicit", basis="target_present", within="calibration"),
+        ])
+        limited = impact.audit(self.state, **request, approved_backups=names, lookup_budget=2)
+        self.assertTrue(all(row["reason"] == "lookup_budget" for row in rows(limited)))
+        bounded = impact.audit(self.state, **request, approved_backups=names, lookup_budget=5, byte_budget=96)
+        self.assertTrue(bounded["truncated"])
+        self.assertLessEqual(len(impact.recovery.encode(bounded)), 96)
+
+        unchanged = impact._unchanged
+        with patch.object(impact, "_unchanged", side_effect=lambda path, ver: path.name != backup and unchanged(path, ver)):
+            changed = rows(impact.audit(self.state, **request, approved_backups=names, lookup_budget=5))[0]
+        self.assertEqual((changed["state"], changed["reason"], changed["hits"]), ("unknown", "snapshot_changed", []))
+
+        def inaccessible(path, **kwargs):
+            if path.name == backup:
+                raise PermissionError
+            return read(path, **kwargs)
+
+        with patch.object(io, "read", side_effect=inaccessible):
+            inaccessible_row = rows(impact.audit(self.state, **request, approved_backups=names, lookup_budget=5))[0]
+        self.assertEqual((inaccessible_row["state"], inaccessible_row["reason"]), ("unavailable", "file_unavailable"))
+        self.assertEqual(before, {path.name: path.read_bytes() for path in self.folder.iterdir()})
+
     def test_cli_snapshot_stability_and_output_budget(self):
         self.write_snapshots()
         request = json.dumps({"kind": "episode", "key": "E-TEST", "purpose": "residue"})
