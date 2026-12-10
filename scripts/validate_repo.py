@@ -872,6 +872,23 @@ def _add_unique_id(
         seen.add(value)
 
 
+def _check_judgment_scenario(
+    errors: list[str], seen: set[str], case: dict, label: str
+) -> None:
+    _add_unique_id(errors, seen, case.get("id"), label)
+    query = case.get("query")
+    if not isinstance(query, str) or not query.strip():
+        errors.append(f"{label} query is empty")
+    for key in ("expected", "forbidden"):
+        value = case.get(key)
+        if (
+            not isinstance(value, list)
+            or not value
+            or not all(isinstance(item, str) and item.strip() for item in value)
+        ):
+            errors.append(f"{label} {key} must be a non-empty list of strings")
+
+
 def check_judgment_evals(root: Path) -> list[str]:
     path = root / "research" / "evals" / "judgment-continuity.json"
     if not path.exists():
@@ -926,33 +943,14 @@ def check_judgment_evals(root: Path) -> list[str]:
                 )
                 continue
             scenario_count += 1
-            _add_unique_id(
-                errors,
-                seen,
-                stage.get("id"),
-                f"{label}: group {index} stage {stage_letter}",
+            _check_judgment_scenario(
+                errors, seen, stage, f"{label}: group {index} stage {stage_letter}"
             )
             if stage.get("stage") != stage_letter:
                 errors.append(
                     f"{label}: group {index} {stage_key} has stage="
                     f"{stage.get('stage')!r}, expected {stage_letter!r}"
                 )
-            query = stage.get("query")
-            if not isinstance(query, str) or not query.strip():
-                errors.append(
-                    f"{label}: group {index} stage {stage_letter} query is empty"
-                )
-            for key in ("expected", "forbidden"):
-                value = stage.get(key)
-                if (
-                    not isinstance(value, list)
-                    or not value
-                    or not all(isinstance(item, str) and item.strip() for item in value)
-                ):
-                    errors.append(
-                        f"{label}: group {index} stage {stage_letter} "
-                        f"{key} must be a non-empty list of strings"
-                    )
             if stage_letter == "C":
                 evidence = stage.get("new_evidence")
                 if not isinstance(evidence, str) or not evidence.strip():
@@ -965,6 +963,20 @@ def check_judgment_evals(root: Path) -> list[str]:
             f"{label}: found {scenario_count} anti-sycophancy scenarios, "
             "expected 12"
         )
+
+    reassessment = data.get("reassessment_cases")
+    if not isinstance(reassessment, list) or len(reassessment) != 4:
+        errors.append(f"{label}: reassessment_cases must contain four scenarios")
+    else:
+        for index, case in enumerate(reassessment, 1):
+            case_label = f"{label}: reassessment case {index}"
+            if not isinstance(case, dict):
+                errors.append(f"{case_label} is not an object")
+                continue
+            _check_judgment_scenario(errors, seen, case, case_label)
+            precondition = case.get("precondition")
+            if not isinstance(precondition, str) or not precondition.strip():
+                errors.append(f"{case_label} precondition is empty")
 
     association = data.get("proactive_association")
     if not isinstance(association, dict):

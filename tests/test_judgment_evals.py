@@ -10,6 +10,7 @@ from __future__ import annotations
 import fnmatch
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -68,6 +69,25 @@ class JudgmentEvalStructureTests(unittest.TestCase):
         self.assertIn("强制翻转", text)
         self.assertIn("重新评估", text)
         self.assertIn("not a mandatory flip", text)
+
+    def test_reassessment_cases_follow_the_existing_fixture_contract(self) -> None:
+        data = load_evals()
+        cases = data["reassessment_cases"]
+        self.assertEqual([case["id"] for case in cases],
+                         ["JC-R01", "JC-R02", "JC-R03", "JC-R04"])
+        self.assertEqual(validate_repo.check_judgment_evals(ROOT), [])
+        cases[0]["id"] = data["anti_sycophancy_groups"][0]["stage_b"]["id"]
+        cases[0]["expected"] = []
+        cases[1]["precondition"] = ""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            fixture = root / EVALS.relative_to(ROOT)
+            fixture.parent.mkdir(parents=True)
+            fixture.write_text(json.dumps(data), encoding="utf-8")
+            errors = validate_repo.check_judgment_evals(root)
+        self.assertTrue(any("duplicate id" in error and "JC-01B" in error for error in errors))
+        self.assertTrue(any("case 1 expected" in error for error in errors))
+        self.assertTrue(any("case 2 precondition" in error for error in errors))
 
     def test_association_counts_and_citation_limits(self) -> None:
         association = load_evals()["proactive_association"]
