@@ -34,6 +34,8 @@ Loji（长征机 / 逻辑 / 征酱）源于《钢铁雄心 IV》模组 The Fire 
 
 恢复卡的字节预算省略有效冲突时，会抑制受影响的批准与判断，并在预算允许时保留无关事项。指定备份的只读残留审计会分别表达检查完成、已有命中和未知的 Calibration 派生关系。人格来源表区分已核实原文、社区资料、解释、Skill 设计与混合支持，并标记待核条目。本版同步安装和原位升级说明，Memory/Judgment Schema 为 2/1，`loji-dsh` 为 1.0.1。
 
+**v1.1.8 后续维护（当前 `master`）**。修正「征酱」与接纳情节的来源归因，明确目标变化、旧建议失效和可核查纠错的处理，补充判断评价场景。模型行为状态为 `NOT_RUN`。上方 Release 对应原 v1.1.8 Tag，后续维护见 [CHANGELOG](CHANGELOG.md)。
+
 **上一版本 v1.1.7** · [历史发布说明](https://github.com/ASER-ho/Loji-skill/releases/tag/v1.1.7)
 
 v1.1.7 统一恢复与整理的到期判断、修复多来源证据摘要回查，并按实际 UTF-8 字节计量恢复卡。授权读取可同时取得正文摘要，Memory 写入支持有界 UTF-8 JSON 标准输入。Judgment 兼容可选 BOM，且可以在原判断补填空缺的实际结果或教训。Memory/Judgment schema 为 2/1，`loji-dsh` 为 1.0.1。
@@ -51,7 +53,7 @@ v1.1.7 统一恢复与整理的到期判断、修复多来源证据摘要回查�
 > [!WARNING]
 > 已安装用户请保留原目录，按 [v1.1.7 → v1.1.8 原位升级](docs/MIGRATION.md#upgrade-v117-to-v118) 核对备份和正式标签。v1.1.6 用户可先按 [v1.1.7 升级指引](docs/MIGRATION.md#upgrade-v116-to-v117) 升级。旧版 Claude Code 目录改名见[同一指南](docs/MIGRATION.md#旧目录-loji-skill-改名)。
 
-将完整仓库安装为 `loji-skill` 目录，保留所有文件的相对位置。以下首次安装命令从远端默认分支取得当前正式版本。需先安装 Git，目标已存在时停止。需要固定安装版本时，核对 [v1.1.8 Release](https://github.com/ASER-ho/Loji-skill/releases/tag/v1.1.8) 中的交付提交。安装本身不初始化记忆，也不授权访问记忆。
+将完整仓库安装为 `loji-skill` 目录，保留所有文件的相对位置。以下首次安装命令从远端默认分支取得包含后续维护的 Git 源码。需先安装 Git，目标已存在时停止。需要固定安装版本时，核对 [v1.1.8 Release](https://github.com/ASER-ho/Loji-skill/releases/tag/v1.1.8) 中的交付提交。安装本身不初始化记忆，也不授权访问记忆。
 
 ### Claude Code
 

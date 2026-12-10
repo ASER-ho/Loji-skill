@@ -34,6 +34,8 @@ Loji (长征机 / 逻辑 / 征酱) is a fictional AI character from The Fire Ris
 
 When the byte budget omits an effective conflict from a recovery card, the recovery card suppresses affected approvals and judgments. Unrelated matters can still appear when they fit. The read-only residue audit for approved backups reports scan completion, matches, and unknown Calibration lineage separately. Persona provenance distinguishes verified game text, community sources, interpretation, Skill design, mixed support, and unverified entries. This release also updates installation and in-place upgrade guidance. Memory/Judgment schemas are 2/1 and `loji-dsh` is 1.0.1.
 
+**v1.1.8 follow-up maintenance (current `master`).** This update corrects the provenance of the nickname and the acceptance scene, clarifies goal changes, outdated conditional recommendations and verifiable corrections, and adds judgment evaluation cases. Model behavior is `NOT_RUN`. The Release link above points to the original v1.1.8 tag. See the [changelog](CHANGELOG.md) for the follow-up scope.
+
 **Previous release v1.1.7** · [Release notes](https://github.com/ASER-ho/Loji-skill/releases/tag/v1.1.7)
 
 v1.1.7 aligns expiry handling across recovery and curation, verifies multi-source summaries, and measures recovery cards by their actual UTF-8 output bytes. Authorized reads can return a body digest alongside the body, and Memory mutations accept bounded UTF-8 JSON via standard input. The Judgment ledger accepts an optional BOM and can fill a missing outcome or lesson on the original record. Memory/Judgment schemas are 2/1 and `loji-dsh` is at 1.0.1.
@@ -51,7 +53,7 @@ Choose a client → verify loading → configure memory if needed.
 > [!WARNING]
 > **Keep the existing installation directory.** Follow the [in-place v1.1.7 to v1.1.8 upgrade](docs/MIGRATION.md#upgrade-v117-to-v118) to verify your backups and the release tag. On v1.1.6, first follow the [v1.1.7 upgrade](docs/MIGRATION.md#upgrade-v116-to-v117). The same guide covers [renaming the legacy Claude Code folder](docs/MIGRATION.md#旧目录-loji-skill-改名).
 
-Install the whole repository as `loji-skill`, preserving relative file paths. The first-install commands check out the published version from the remote default branch. Git is required, and the commands stop if the target already exists. To verify a pinned installation, check the published commit in the [v1.1.8 Release](https://github.com/ASER-ho/Loji-skill/releases/tag/v1.1.8). Installation does not initialize memory or authorize access to it.
+Install the whole repository as `loji-skill`, preserving relative file paths. The first-install commands check out the source, including follow-up maintenance, from the remote default branch. Git is required, and the commands stop if the target already exists. To verify a pinned installation, check the published commit in the [v1.1.8 Release](https://github.com/ASER-ho/Loji-skill/releases/tag/v1.1.8). Installation does not initialize memory or authorize access to it.
 
 ### Claude Code
 

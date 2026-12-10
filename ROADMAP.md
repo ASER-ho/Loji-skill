@@ -18,11 +18,13 @@ written to be readable without access to any maintainer-only workspace.
 
 Memory/Judgment schemas remain 2/1 and `loji-dsh` remains at 1.0.1. The engineering gate covers production CLI repros, regression, cross-platform CI, package contents and synthetic upgrade. See [CHANGELOG.md](CHANGELOG.md) for the release scope.
 
-### LOJI-ENG-MAINT-02 评价规格维护候选
+### LOJI-ENG-MAINT-02 v1.1.8 后续维护（master）
+
+原 [v1.1.8 Tag](https://github.com/ASER-ho/Loji-skill/releases/tag/v1.1.8) 对应 `9d02545093cf4185e865570837ca791044c2c74e`。后续维护纳入 M01–M04，并补充旧条件化建议在决策前提失效后的历史引用边界。R06 用户评价沿用原 Tag 与原冻结候选。
 
 修正 FIDELITY 第 8 题的原作归因。现有反迎合与关联场景沿用原计分口径，另记录证据不足、外部证据纠正、目标变化和自检纠错四条补充场景。统一证据评价中的态度变化口径。
 
-以下为候选文件的 SHA-256。旧口径按 [v1.1.8 固定评价资料](https://github.com/ASER-ho/Loji-skill/tree/9d02545093cf4185e865570837ca791044c2c74e/research/evals) 回查，历史实验成绩沿用对应的冻结版本。模型行为状态为 NOT_RUN。
+以下为本次维护评价文件的 SHA-256。旧口径按 [v1.1.8 固定评价资料](https://github.com/ASER-ho/Loji-skill/tree/9d02545093cf4185e865570837ca791044c2c74e/research/evals) 回查，历史实验成绩沿用对应的冻结版本。模型行为状态为 NOT_RUN。
 
 | 评价资料 | 候选 SHA-256 |
 | --- | --- |
