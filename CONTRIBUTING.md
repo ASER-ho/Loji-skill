@@ -42,7 +42,7 @@ skills-ref validate "$PWD"
 | 新增或修改一条人格行为规则 | `SKILL.md` 的正文改动 + 在 `references/` 有对应细则（如果该规则需要展开）+ 一条可机械校验的检查项（`scripts/validate_repo.py`），或说明为什么不可机械校验 |
 | 修改 `SKILL.md` 的章节结构 | 检查 `references/` 中是否有指向旧锚点的链接；`validate_repo.py` 的 `check_reference_paths` 会抓断链 |
 | 改动记忆或判断的文件格式 | schema 版本号、`references/MEMORY.md` 或 `references/JUDGMENT_CONTINUITY.md`、迁移路径、以及旧文件仍可读的证明 |
-| 改动 `package.json` 的 `files` | 跑 `npm pack` 并确认 `verify-packed-bundle.mjs` 通过；安装体积上限是 2 MB，不允许把 `assets/`、`tests/`、`research/`、`docs/` 加回包里 |
+| 改动 `package.json` 的 `files` | 跑 `npm pack` 并确认 `verify-packed-bundle.mjs` 通过。安装体积上限是 2 MB，保留 `research/`（Skill 引用其中的运行资料），顶层 `assets/`、`tests/`、`docs/` 留在源码仓库 |
 | 改动 `.github/workflows/validate.yml` | `check_ci_consistency` 会校验两条核心命令仍在 workflow 里执行 |
 | 改动行为评测样本 | 样本 JSON 与评分卡必须作为同一次规格变更提交，不能只改分数 |
 | 发版 | 只由维护者在发布时改版本号；PR 不要顺手 bump 版本 |
