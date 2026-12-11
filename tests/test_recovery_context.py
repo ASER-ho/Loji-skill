@@ -73,6 +73,49 @@ class RecoveryContextTests(unittest.TestCase):
                    "identities": self.identities, **overrides}
         return recovery.lookup(self.state, self.selection, key, **options)
 
+    def prepare_deadline_judgment(self):
+        row = self.case["judgments"][0]
+        row["stance"] = "建议采用方案 A。"
+        row["basis"] = ["合成成本数据表明方案 A 更便宜。"]
+        row["would_change_if"] = ["剩余不足三天时复议。"]
+        self.case["episodes"] = []
+        self.records = [fact("deadline", "hard_constraints", "当前只剩两天。")]
+        self.selection = recovery.Selection(PROJECT, [], FIXTURE["as_of"], row["id"])
+        self.write_memory()
+        return row
+
+    def test_recover_distinguishes_reconsideration_conditions_with_two_days_left(self):
+        row = self.prepare_deadline_judgment()
+        first = self.recover(identities=())
+        row["would_change_if"] = ["剩余不足一天时复议。"]
+        self.write_memory()
+        second = self.recover(identities=())
+
+        self.assertNotEqual(first, second)
+        for card, expected in ((first, "剩余不足三天时复议。"),
+                               (second, "剩余不足一天时复议。")):
+            self.assertFalse(card["truncated"])
+            self.assertEqual(card["hard_constraints"][0]["text"], "当前只剩两天。")
+            self.assertEqual(card["judgments"][0]["stance"], row["stance"])
+            self.assertEqual(card["judgments"][0]["would_change_if"], [expected])
+
+    def test_small_budget_omits_entire_judgment_if_its_conditions_do_not_fit(self):
+        row = self.prepare_deadline_judgment()
+        row["would_change_if"] = []
+        self.write_memory()
+        baseline = self.recover(identities=())
+        self.assertNotIn("would_change_if", baseline["judgments"][0])
+        byte_budget = len(recovery.encode(baseline))
+
+        row["would_change_if"] = ["剩余不足三天时复议。"]
+        self.write_memory()
+        card = self.recover(byte_budget=byte_budget, identities=())
+        self.assertTrue(card["truncated"])
+        self.assertEqual(card["hard_constraints"], baseline["hard_constraints"])
+        self.assertEqual(card["judgments"], [])
+        self.assertNotIn(f"judgment:{row['id']}", card["sources"])
+        self.assertLessEqual(len(recovery.encode(card)), byte_budget)
+
     def test_registered_memory_sources_follow_existing_sources_and_deduplicate(self):
         self.records += [
             fact("both", "hard_constraints", "[source_id:artifact:project] [source_id:artifact:missing]"),
