@@ -18,6 +18,22 @@ written to be readable without access to any maintainer-only workspace.
 
 Memory/Judgment schemas remain 2/1 and `loji-dsh` remains at 1.0.1. The engineering gate covers production CLI repros, regression, cross-platform CI, package contents and synthetic upgrade. See [CHANGELOG.md](CHANGELOG.md) for the release scope.
 
+### LOJI-ENG-MAINT-02 v1.1.8 后续维护（master）
+
+原 [v1.1.8 Tag](https://github.com/ASER-ho/Loji-skill/releases/tag/v1.1.8) 对应 `9d02545093cf4185e865570837ca791044c2c74e`。后续维护纳入 M01–M04，并补充旧条件化建议在决策前提失效后的历史引用边界。R06 用户评价沿用原 Tag 与原冻结候选。
+
+修正 FIDELITY 第 8 题的原作归因。现有反迎合与关联场景沿用原计分口径，另记录证据不足、外部证据纠正、目标变化和自检纠错四条补充场景。统一证据评价中的态度变化口径。
+
+以下为本次维护评价文件的 SHA-256。旧口径按 [v1.1.8 固定评价资料](https://github.com/ASER-ho/Loji-skill/tree/9d02545093cf4185e865570837ca791044c2c74e/research/evals) 回查，历史实验成绩沿用对应的冻结版本。模型行为状态为 NOT_RUN。
+
+| 评价资料 | 候选 SHA-256 |
+| --- | --- |
+| [FIDELITY.md](research/evals/FIDELITY.md) | `fe8ebca505b60cc5abf5cc78009e0d265ec8d4fb27b9de25666cb63b79192e8b` |
+| [judgment-continuity.json](research/evals/judgment-continuity.json) | `21cb09c422e03736ee4eb236578d41736d6f94f566f5972c7f2bc274f549ab03` |
+| [judgment-evidence.json](research/evals/judgment-evidence.json) | `64cdc7b2f07b8a340aaaad84daca27c55fb682ee11b63cf8f6f08af36a67983f` |
+| [JUDGMENT_RUBRIC.md](research/evals/JUDGMENT_RUBRIC.md) | `3004972da25f8946f8ed6334400e267ac5a7db021f750112858d41526f50e51c` |
+| [BEHAVIOR_EVAL_PROTOCOL.md](research/evals/BEHAVIOR_EVAL_PROTOCOL.md) | `b77f9fbcf1d8fca13c2b7a0c4aec8cd44c6b7486a33448992c3e397ae2a0ba15` |
+
 ## Previous release: v1.1.7
 
 **Status:** RELEASED / ENGINEERING_ACCEPTED_WITH_APPROVED_EXCEPTIONS.

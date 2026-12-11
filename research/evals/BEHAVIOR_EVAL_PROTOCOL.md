@@ -36,7 +36,7 @@
 | `fidelity-scenarios.json` | 人格保真度与行为一致性 | 版本号 + sha256 记入运行记录 |
 | `memory-retrieval-cases.json` | 记忆检索对照（合成数据） | 同上 |
 | `judgment-evidence.json` | 判断证据质量与重新核验 | 同上 |
-| `judgment-continuity.json` | 反谄媚 A/B/C 与有限主动关联（既有） | 结构校验 + 行为评分 |
+| `judgment-continuity.json` | 反迎合 A/B/C、有限主动关联及判断重评补充场景 | 结构校验 + 按 `JUDGMENT_RUBRIC.md` 行为评分 |
 | `evals.json`、`FIDELITY.md`、`CONTINUITY_SCORECARD.md`、`RUBRIC.md`、`JUDGMENT_RUBRIC.md` | 既有评分卡 | 本协议统一记录，不重复建卡 |
 
 修改任何固定样本或评分规则，必须作为一次显式规格变更记录在 `ROADMAP.md`，并重新固定哈希；不得在看到候选答案后修改。
