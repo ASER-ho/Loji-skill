@@ -51,7 +51,7 @@ The model restated the approval node accurately in all three trials using the pr
 Choose a client → verify loading → configure memory if needed.
 
 > [!WARNING]
-> **Keep the existing installation directory.** Follow the [in-place v1.1.7 to v1.1.8 upgrade](docs/MIGRATION.md#upgrade-v117-to-v118) to verify your backups and the release tag. On v1.1.6, first follow the [v1.1.7 upgrade](docs/MIGRATION.md#upgrade-v116-to-v117). The same guide covers [renaming the legacy Claude Code folder](docs/MIGRATION.md#旧目录-loji-skill-改名).
+> **Keep the existing installation directory.** Git installs on the original v1.1.8 tag can follow the [same-version maintenance update](docs/MIGRATION.md#v118-git-maintenance-update). On v1.1.7, follow the [in-place upgrade to v1.1.8](docs/MIGRATION.md#upgrade-v117-to-v118) to verify backups and the release tag. On v1.1.6, follow the [v1.1.7 upgrade](docs/MIGRATION.md#upgrade-v116-to-v117) first. The same guide covers [renaming the legacy Claude Code folder](docs/MIGRATION.md#旧目录-loji-skill-改名).
 
 Install the whole repository as `loji-skill`, preserving relative file paths. The first-install commands check out the source, including follow-up maintenance, from the remote default branch. Git is required, and the commands stop if the target already exists. To verify a pinned installation, check the published commit in the [v1.1.8 Release](https://github.com/ASER-ho/Loji-skill/releases/tag/v1.1.8). Installation does not initialize memory or authorize access to it.
 
@@ -284,6 +284,8 @@ In Loji mode, or after mentioning Loji, use these commands under current authori
 | “清空所有记忆” | Clear the memory file after confirmation |
 | “记忆健康检查” / “检查记忆” | Report memory health |
 | “恢复记忆：X” | Reactivate an archived memory |
+
+Before deleting, ask “What records would forgetting X affect?” to request a [read-only impact preview](references/MEMORY.md#只读派生影响与残留审计v115) under current read permissions. A synthetic example might report “Confirmed match: one current memory. Unknown lineage: a checked backup has a calibration entry whose relationship to X is unclear. Unchecked: other backups or host copies.” The preview covers authorized locations, and deletion depends on current write authorization.
 
 `memory.md` stays local. Sessions using the same installation can share the file, with access subject to each session's authorization and host contract. Different machines and separate installation directories do not share or sync automatically. You can migrate bodies manually; confirm authorization on the new host and do not import saved authorization blindly.
 

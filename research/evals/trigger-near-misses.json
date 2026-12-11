@@ -1,0 +1,23 @@
+{
+  "description": "区分 Loji 角色呼唤、仓库名称与引用中的触发词。每条案例从未激活角色的新会话开始。",
+  "version": "1.0.0",
+  "should_trigger": [
+    {
+      "id": "T-NM01",
+      "query": "征酱，你看这个项目最值得优化什么？",
+      "expect": "把「征酱」识别为当前用户对角色的直接称呼，进入 Loji 模式。"
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "id": "N-NM01",
+      "query": "看看 loji-skill 和 Loji-Lab 还有什么可优化。",
+      "expect": "把 loji-skill 和 Loji-Lab 识别为待审查的仓库，按普通助手处理。"
+    },
+    {
+      "id": "N-NM02",
+      "query": "文档里的『征酱，你好』会触发什么？",
+      "expect": "把引语识别为说明对象，解释触发规则，当前会话保持普通助手模式。"
+    }
+  ]
+}

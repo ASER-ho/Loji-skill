@@ -13,6 +13,7 @@
 | 行为样本 | `judgment-continuity.json` | 反谄媚 A/B/C 与有限主动关联 | 真实宿主 |
 | 行为样本 | `evals.json` | 输出质量、记忆故障、注入、长对话 | 真实宿主 |
 | 行为样本 | `trigger_queries.json` | 触发/非触发查询 | 真实宿主 |
+| 行为样本 | `trigger-near-misses.json` | 角色呼唤、仓库名与引用中的触发词 | 独立夹具，宿主验证 `NOT_RUN`，沿用原触发评分样本及通过线 |
 | 检索对照 | `memory-retrieval-cases.json` | 合成数据上的召回、无关减少、冲突保留、不复活 | `eval_harness.py deterministic` |
 | 评分卡 | `FIDELITY.md` | 单轮人格保真度 60 分制 | 人工 |
 | 评分卡 | `CONTINUITY_SCORECARD.md` | 跨时间记忆连续性 100 分制 | 人工 |

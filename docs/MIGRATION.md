@@ -2,6 +2,19 @@
 
 [← 返回 README](../README.md) · [English README](../README_EN.md)
 
+## v1.1.8 Git maintenance update
+
+已经从原 v1.1.8 Tag 安装的用户，可以保留原目录，从 `master` 取得同版本维护。原 Tag 对应 `9d02545093cf4185e865570837ca791044c2c74e`，第一轮维护对应 `5570d9750984273258f4f425b6f2b85b80151f68`。两者都显示 v1.1.8。若希望保留正式发布快照，继续使用原 Tag。通过 DSH 插件管理器安装的用户请使用宿主的更新流程。
+
+1. 暂停使用该安装的会话，在仓库外的受保护位置备份现有 Memory、Judgment、授权状态和项目接入配置，逐个核对备份与源文件的 SHA-256。记录更新前确实不存在的文件，便于更新后核对。
+2. 确认 `git status --short --untracked-files=no` 无输出、`git remote get-url origin` 指向 `ASER-ho/Loji-skill`，并记录 `git rev-parse HEAD` 的完整 SHA。
+3. 执行 `git fetch origin master`，从 [GitHub master](https://github.com/ASER-ho/Loji-skill/commits/master/) 确认要安装的维护提交与完整 SHA。用 `git merge-base --is-ancestor <verified-sha> origin/master` 核对目标确实在已获取的主线上。
+4. 在原目录执行 `git switch --detach --no-overwrite-ignore <verified-sha>`，再用 `git rev-parse HEAD` 确认提交。复核四类文件的哈希及原本不存在的文件。遇到错误或差异时暂停使用该安装，保留备份并核查原因。
+
+这是 Git 源码的同版本更新。Memory / Judgment Schema 仍为 2 / 1。若换用新宿主，按[接入指南](../references/CODEX_SETUP.md)另行确认授权。
+
+English summary. If you installed the original v1.1.8 tag, keep the existing directory and use the steps above to select a verified maintenance commit from GitHub master. The original tag and the maintained checkout both report v1.1.8. Pause active sessions, verify backup hashes and the Git remote, and record the full current commit. Fetch master, verify the target commit is on it, then switch to that exact commit with `--no-overwrite-ignore`. Recheck HEAD and the four local file states, including any files that were already absent. Keep the original tag if you want the release snapshot. Use the host's update procedure for package-managed DSH installs.
+
 ## Upgrade v1.1.7 to v1.1.8
 
 以下步骤适用于正式 v1.1.7 的 Git 安装，在原安装目录更新。DSH 插件管理器使用宿主的更新流程。

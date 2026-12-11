@@ -336,10 +336,12 @@ def _card(view, limit, statuses, resolve_refs=None, *, may_resolve=None):
     if not missing_restrictions:
         for row in view.judgments.values():
             ids = _judgment_refs(row)
-            result.add("judgments", {"id": row.id, "stance": row.stance, "basis": list(row.basis),
-                                     "confidence": row.confidence,
-                                     "requires_recheck": any(statuses.get(key) != "valid" for key in ids)},
-                       f"judgment:{row.id}")
+            item = {"id": row.id, "stance": row.stance, "basis": list(row.basis),
+                    "confidence": row.confidence,
+                    "requires_recheck": any(statuses.get(key) != "valid" for key in ids)}
+            if row.would_change_if:
+                item["would_change_if"] = list(row.would_change_if)
+            result.add("judgments", item, f"judgment:{row.id}")
     elif view.judgments:
         result.mark_truncated()
     for key, status in statuses.items():

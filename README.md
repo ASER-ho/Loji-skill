@@ -51,7 +51,7 @@ v1.1.7 统一恢复与整理的到期判断、修复多来源证据摘要回查�
 选择客户端安装 → 验证加载 → 按需配置记忆。
 
 > [!WARNING]
-> 已安装用户请保留原目录，按 [v1.1.7 → v1.1.8 原位升级](docs/MIGRATION.md#upgrade-v117-to-v118) 核对备份和正式标签。v1.1.6 用户可先按 [v1.1.7 升级指引](docs/MIGRATION.md#upgrade-v116-to-v117) 升级。旧版 Claude Code 目录改名见[同一指南](docs/MIGRATION.md#旧目录-loji-skill-改名)。
+> 已安装用户请保留原目录。已在原 v1.1.8 Tag 上的 Git 安装见 [v1.1.8 同版本维护更新](docs/MIGRATION.md#v118-git-maintenance-update)。仍在 v1.1.7 或 v1.1.6 时，按 [v1.1.8 原位升级](docs/MIGRATION.md#upgrade-v117-to-v118)或 [v1.1.7 升级指引](docs/MIGRATION.md#upgrade-v116-to-v117)核对备份和正式标签。旧版 Claude Code 目录改名见[同一指南](docs/MIGRATION.md#旧目录-loji-skill-改名)。
 
 将完整仓库安装为 `loji-skill` 目录，保留所有文件的相对位置。以下首次安装命令从远端默认分支取得包含后续维护的 Git 源码。需先安装 Git，目标已存在时停止。需要固定安装版本时，核对 [v1.1.8 Release](https://github.com/ASER-ho/Loji-skill/releases/tag/v1.1.8) 中的交付提交。安装本身不初始化记忆，也不授权访问记忆。
 
@@ -289,6 +289,8 @@ python scripts/init_memory.py --template memory.template.md --target memory.md
 | 「清空所有记忆」 | 清空记忆文件（需确认） |
 | 「记忆健康检查」 / 「检查记忆」 | 输出健康度报告 |
 | 「恢复记忆：X」 | 从归档重新激活 |
+
+删除前可先问「先告诉我，忘掉 X 会影响哪些记录」，按当前读取授权运行[只读影响预览](references/MEMORY.md#只读派生影响与残留审计v115)。合成回执示例：「已确认命中：一条当前记忆。来源不明：已检查的备份中有一项校准记录，无法判断它是否来自 X。未检查：其他备份或宿主副本。」预览阶段只检查已授权范围，实际删除按当前写入授权处理。
 
 `memory.md` 保存在本地。同一安装目录的多个会话可共用文件，访问仍受各会话授权与宿主能力约束。不同机器或不同安装目录各自独立，不自动同步。换机器可手动迁移正文，先确认新宿主的授权，不直接复制旧授权状态。
 
